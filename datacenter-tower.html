@@ -1,0 +1,2643 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BABG World｜数据中心｜高压输电塔</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #05070c; font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; }
+
+  #page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  #bgVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #05070c;
+    z-index: 0;
+  }
+
+  #backBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    left: clamp(10px, 3vmin, 26px);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: clamp(6px, 1.6vmin, 12px) clamp(12px, 3.2vmin, 24px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #backBtn .backArrow {
+    line-height: 1;
+  }
+  #backBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+
+  /* 右侧说明面板：预设收在画面外（translateX 100%），
+     开启时滑进来，靠 transform 做动画不影响底下画面效能 */
+  #infoPanel {
+    /* 左右内距抽成变数，产品亮带要靠它撑满整栏宽度 */
+    --panel-pad-l: clamp(12px, 3.2vmin, 28px);
+    --panel-pad-r: clamp(12px, 3.2vmin, 28px);
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: min(540px, 92vw);
+    box-sizing: border-box;
+    padding: clamp(50px, 13vmin, 96px) var(--panel-pad-r) 26px var(--panel-pad-l);
+    background: rgba(8, 13, 24, 0.55);
+    backdrop-filter: blur(16px);
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    color: #eaf2ff;
+    overflow-y: auto;
+    z-index: 5;
+    transform: translateX(100%);
+    transition: transform 0.5s ease;
+  }
+  #infoPanel.open {
+    transform: translateX(0);
+  }
+  #infoPanel h2 {
+    margin: 0 0 12px;
+    font-size: clamp(14px, 2.6vmin, 22px);
+    letter-spacing: 0.5px;
+    color: #7fe6ff;
+  }
+  #infoCloseBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 24px);
+    width: clamp(24px, 5.2vmin, 40px);
+    height: clamp(24px, 5.2vmin, 40px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    font-size: clamp(11px, 2vmin, 17px);
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #infoCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+
+
+  /* 场景里的产品图标：固定显示产品名称的小标签，跟右侧清单同步反白（.lit），
+     点下去会把右侧面板切成「产品介绍」画面 */
+  #sceneIcons {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .scene-icon {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: clamp(3px, 1vmin, 8px) clamp(6px, 2vmin, 15px);
+    white-space: nowrap;
+    font-size: clamp(8.5px, 1.6vmin, 15px);
+    letter-spacing: 0.5px;
+    color: #eaf2ff;
+    background: rgba(8, 16, 30, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    pointer-events: auto;
+    opacity: 0;
+    transition: opacity 0.6s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+  }
+  .scene-icon.visible {
+    opacity: 1;
+  }
+  .scene-icon:hover {
+    background: rgba(79, 209, 255, 0.35);
+    border-color: rgba(127, 230, 255, 0.9);
+  }
+  .scene-icon.lit {
+    background: rgba(79, 209, 255, 0.9);
+    border-color: #fff;
+    color: #06131f;
+    box-shadow: 0 0 18px rgba(79, 209, 255, 0.85);
+  }
+
+  /* 右侧面板的两种画面：产品清单／单一产品介绍，同一时间只显示一种 */
+  #panelDetailView[hidden] {
+    display: none;
+  }
+  #detailIntro {
+    margin: 0 0 20px;
+    font-size: clamp(11px, 2vmin, 15px);
+    line-height: 1.8;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #detailIntro:empty {
+    display: none;
+  }
+  /* 方案说明下方的 # 标签 */
+  #detailTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: -8px 0 22px;
+  }
+  #detailTags:empty {
+    display: none;
+  }
+  /* # 标签：跟「了解更多」一样的胶囊圆角，但用淡白细框线＋淡淡底色＋灰白文字，跟蓝框蓝字的「了解更多」做出区隔 */
+  .detailTag {
+    padding: clamp(3px, 0.6vmin, 5px) clamp(9px, 1.6vmin, 12px);
+    font-size: clamp(10px, 1.7vmin, 13px);
+    letter-spacing: 0.3px;
+    color: rgba(234, 242, 255, 0.85);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+  }
+  /* 标签前面的小点「•」：大小、位置跟一般文字一样，加一圈蓝色光晕让它微微发光 */
+  .detailTag .tagHash {
+    margin-right: 5px;
+    color: #7fe6ff;
+    text-shadow: 0 0 4px #4fd1ff, 0 0 8px rgba(79, 209, 255, 0.8);
+  }
+  /* 每个产品区块用负 margin 撑到说明栏左右边缘、再用同样的 padding 把内容推回原位，
+     正面图点小萤幕时，对应的产品会变成一条横跨整栏的亮带微微浮起，其他产品变淡 */
+  .productBlock {
+    margin: 0 calc(-1 * var(--panel-pad-r)) 12px calc(-1 * var(--panel-pad-l));
+    padding: 12px var(--panel-pad-r) 12px var(--panel-pad-l);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease, box-shadow 0.4s ease, opacity 0.4s ease;
+  }
+  .productBlock:last-child {
+    margin-bottom: 0;
+  }
+  #detailProducts.has-active .productBlock {
+    opacity: 0.4;
+  }
+  #detailProducts.has-active .productBlock.active {
+    opacity: 1;
+    transform: translateY(-6px);
+    background: linear-gradient(180deg, rgba(79, 209, 255, 0.14), rgba(79, 209, 255, 0.06));
+    box-shadow:
+      0 14px 30px rgba(0, 0, 0, 0.45),
+      0 0 26px rgba(79, 209, 255, 0.4),
+      inset 0 0 14px rgba(79, 209, 255, 0.15);
+  }
+  .productName {
+    margin: 0 0 6px;
+    font-size: clamp(12.5px, 2.2vmin, 17px);
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: #7fe6ff;
+  }
+  .productMediaRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+  }
+  .productMediaBox {
+    flex: 1 1 110px;
+    max-width: 150px;
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-sizing: border-box;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .productMediaBox video,
+  .productMediaBox img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .productMediaBox .mediaPlaceholder {
+    font-size: clamp(9px, 1.6vmin, 12px);
+    color: rgba(234, 242, 255, 0.45);
+    text-align: center;
+    padding: 0 10px;
+  }
+  .productTextCol {
+    flex: 2 1 200px;
+    min-width: 0;
+  }
+  .productDescText {
+    margin: 0;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    line-height: 1.75;
+    color: rgba(234, 242, 255, 0.8);
+  }
+  /* 产品说明下方的「了解更多」外部连结（产品资料有 link 才会出现） */
+  .productMoreLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    padding: clamp(3px, 0.7vmin, 5px) clamp(10px, 1.8vmin, 14px);
+    font-size: clamp(10px, 1.7vmin, 13px);
+    letter-spacing: 0.3px;
+    color: #7fe6ff;
+    text-decoration: none;
+    border: 1px solid rgba(127, 230, 255, 0.45);
+    border-radius: 999px;
+    transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  }
+  .productMoreLink svg {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    transition: transform 0.25s ease;
+  }
+  .productMoreLink:hover {
+    color: #06131f;
+    background: #7fe6ff;
+    border-color: #7fe6ff;
+  }
+  .productMoreLink:hover svg {
+    transform: translate(2px, -2px);
+  }
+
+  /* ============ 正面特写：点有 frontImage 的图标时，镜头往物件推近再淡入正面图 ============ */
+  #page {
+    overflow: hidden;
+  }
+  #bgVideo {
+    will-change: transform, opacity, filter;
+  }
+  /* 正面图 + 可点萤幕的容器：平常铺满全画面；分割模式时缩到左半边并叠在说明栏上面 */
+  #frontStage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #frontView {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity, filter;
+  }
+  #sceneIcons {
+    transition: opacity 0.35s ease;
+  }
+  #page.front-mode #sceneIcons,
+  #page.front-mode #backBtn {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #page.front-mode #sceneIcons .scene-icon {
+    pointer-events: none;
+  }
+  #backBtn {
+    transition: background 0.25s ease, border-color 0.25s ease, opacity 0.35s ease;
+  }
+  /* 正面图上的可点萤幕：SVG 用跟正面图一样的 1920x1080 座标 + slice（等同 object-fit: cover），
+     不管视窗比例怎麽变都会贴齐图里的萤幕 */
+  #frontHotspots {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  #page.front-ready #frontHotspots {
+    opacity: 1;
+  }
+  #page.front-ready .screen-hotspot {
+    pointer-events: all;
+  }
+  .screen-hotspot {
+    cursor: pointer;
+  }
+
+  /* 正面图下方的操作提示：萤幕上的手指不够明显，用文字明确告诉使用者可以点小萤幕 */
+  #screenHint {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(16px, 5vmin, 44px);
+    transform: translateX(-50%);
+    /* 正面图是 z-index 1、可点萤幕是 2，提示要在它们上面才看得到 */
+    z-index: 3;
+    white-space: nowrap;
+    max-width: calc(100% - 32px);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: clamp(6px, 1.2vmin, 10px);
+    padding: clamp(6px, 1.4vmin, 11px) clamp(12px, 2.8vmin, 22px);
+    font-size: clamp(10.5px, 1.8vmin, 15px);
+    letter-spacing: 0.5px;
+    color: #eaf2ff;
+    /* 不用 backdrop-filter 毛玻璃：里面的手指图示一直在动，模糊背景每一格都要重算，画面会卡；底色加深补回可读性 */
+    background: rgba(8, 16, 30, 0.86);
+    border: 1px solid rgba(127, 230, 255, 0.55);
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  #screenHint svg {
+    width: clamp(14px, 2.4vmin, 20px);
+    height: clamp(14px, 2.4vmin, 20px);
+    flex-shrink: 0;
+    color: #7fe6ff;
+    animation: tapHand 1.6s ease-in-out infinite;
+  }
+  #page.front-ready #screenHint {
+    opacity: 1;
+  }
+  /* 平常萤幕框不显示，只在滑过时亮起；目前正在看的那台（.lit）留一圈淡白框 */
+  .screen-hotspot .screenShape {
+    fill: rgba(79, 209, 255, 0);
+    stroke: #4fd1ff;
+    stroke-opacity: 0;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    transition: fill 0.25s ease, stroke-opacity 0.25s ease;
+  }
+  .screen-hotspot:hover .screenShape {
+    fill: rgba(79, 209, 255, 0.22);
+    stroke-opacity: 1;
+  }
+  .screen-hotspot.lit .screenShape {
+    stroke: #fff;
+    stroke-opacity: 0.7;
+  }
+  /* 每台小萤幕中间常驻的手指，固定节奏轻点一下，提示可以点选；三台同步动作 */
+  .screen-hotspot .tapHand {
+    /* 手指：跟下方提示列「点选设备查看产品」左边的地标同一个淡蓝色，
+       外围一圈细细的深色边＋淡淡阴影，在白色、亮的背景上也看得出手指轮廓 */
+    fill: #7fe6ff;
+    fill-rule: evenodd;
+    /* 轮廓用描边（先画描边再画填色，只露出外面半圈），不用 drop-shadow：
+       手指一直在做轻点动画，套滤镜的话每一格都要重算阴影、整张可点区域 SVG 跟着重画，画面会卡
+       （上一版：filter: drop-shadow(0 0 0.6px rgba(6,19,31,.95)) drop-shadow(0 1px 2.5px rgba(6,19,31,.6))） */
+    stroke: rgba(6, 19, 31, 0.9);
+    stroke-width: 1.4px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    vector-effect: non-scaling-stroke;
+    opacity: 1;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: tapHand 1.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  /* 目前选中的可点区域（.selected）手指淡出不挡画面；改选别的或点空白处取消选取，手指就回来 */
+  .screen-hotspot .tapHand {
+    transition: opacity 0.4s ease;
+  }
+  .screen-hotspot.selected .tapHand {
+    opacity: 0;
+  }
+  /* 设备动画用到另一个产品的萤幕时（见 setLinkedBusy，例如 AI-BOX → iSM 大萤幕），
+     动画播放中那台萤幕收起手指、暂时不能点，播完才恢复 */
+  #page.front-ready .screen-hotspot.fx-busy,
+  #page.front-ready .screen-hotspot.fx-busy * {
+    pointer-events: none !important;
+  }
+  .screen-hotspot.fx-busy .tapHand {
+    opacity: 0;
+  }
+  /* ============ 设备动画效果（例如全室净化新风机的出风气流）：点选该设备时才出现 ============ */
+  .fx-airflow {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  .screen-hotspot.selected .fx-airflow {
+    opacity: 1;
+  }
+  /* 进风口那团脏空气：整组模糊成一片烟雾 */
+  .fx-smoke {
+    filter: blur(7px);
+  }
+  /* 出风口的洁净空气：半透明绿色风带（边缘柔化）＋飘出去的绿叶 */
+  .fx-beam {
+    filter: blur(3px);
+  }
+  .fx-leaf {
+    filter: drop-shadow(0 0 3px rgba(190, 250, 170, 0.9));
+  }
+
+  /* ============ UNOnext 连动效果：印表机冒出微粒 → UNOnext 侦测超标 → 连动新风机换气 → 数值下降 ============ */
+  .fx-aqlink {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  .screen-hotspot.selected .fx-aqlink {
+    opacity: 1;
+  }
+  /* 里面借用的新风机气流，要等连动到换气那一步（.vent）才出现 */
+  .screen-hotspot.selected .fx-aqlink .fx-airflow {
+    opacity: 0;
+  }
+  .screen-hotspot.selected .fx-aqlink.vent .fx-airflow {
+    opacity: 1;
+  }
+  /* 空气品质恢复良好後，进风口那团脏空气淡掉，只留洁净气流 */
+  .fx-aqlink .fx-smoke {
+    transition: opacity 1.2s ease;
+  }
+  .fx-aqlink.good .fx-smoke {
+    opacity: 0;
+  }
+  .aqRing {
+    fill: none;
+    stroke: #7fe6ff;
+    stroke-width: 2;
+    transition: stroke 0.4s ease;
+  }
+  .screen-hotspot.selected .aqRing {
+    animation: aqPulse 1.6s ease-in-out infinite;
+  }
+  .fx-aqlink.warn .aqRing { stroke: #ff8a5c; }
+  .fx-aqlink.good .aqRing { stroke: #5be3a0; }
+  .aqLeader {
+    fill: none;
+    stroke: rgba(127, 230, 255, 0.6);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 5;
+  }
+  .aqLink {
+    fill: none;
+    stroke: #7fe6ff;
+    stroke-width: 3;
+    stroke-dasharray: 6 10;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .screen-hotspot.selected .aqLink {
+    animation: aqLinkFlow 0.8s linear infinite;
+  }
+  .fx-aqlink.link .aqLink {
+    opacity: 0.9;
+  }
+  /* 印表机冒出的微粒：灰褐色烟团往上飘向 UNOnext */
+  .aqFume {
+    fill: rgba(170, 150, 120, 0.55);
+    filter: blur(6px);
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  .fx-aqlink.fume .aqFume {
+    opacity: 1;
+  }
+  .screen-hotspot.selected .aqFume circle {
+    animation: aqFumeRise 2.6s ease-out infinite;
+    animation-delay: var(--delay);
+  }
+  .aqCardBg {
+    fill: rgba(6, 16, 30, 0.84);
+    stroke: rgba(127, 230, 255, 0.6);
+    stroke-width: 1.5;
+  }
+  .aqTitle { fill: #7fe6ff; font-size: 21px; font-weight: 700; }
+  .aqText { fill: #eaf2ff; font-size: 19px; }
+  .aqText.dim { fill: #8aa4bf; font-size: 17px; }
+  .aqText.warn { fill: #ffb44d; }
+  .aqText.good { fill: #5be3a0; }
+  .aqValue { fill: #eaf2ff; font-size: 24px; font-weight: 700; }
+  .aqValue.good { fill: #5be3a0; }
+  .aqValue.warn { fill: #ff8a5c; }
+  @keyframes aqPulse {
+    0%, 100% { stroke-opacity: 0.9; }
+    50% { stroke-opacity: 0.25; }
+  }
+
+  /* ============ 通用设备互动（demo）：设备外框脉动、讯号线、状态卡数值跳动、萤幕即时仪表板 ============ */
+  .fx-demo {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  .fx-demo.on { opacity: 1; }
+  .demoRing {
+    fill: none;
+    stroke: #7fe6ff;
+    stroke-width: 2.5;
+    transition: stroke 0.4s ease;
+  }
+  .fx-demo.on .demoRing { animation: demoPulse 1.6s ease-in-out infinite; }
+  .fx-demo.warn .demoRing { stroke: #ff8a5c; }
+  .fx-demo.good .demoRing { stroke: #5be3a0; }
+  .demoLink {
+    fill: none;
+    stroke: #7fe6ff;
+    stroke-width: 3;
+    stroke-dasharray: 6 10;
+    opacity: 0;
+  }
+  /* 讯号线、终点圆圈、标签时间到直接出现（线上的虚线一直流动，不另外淡入） */
+  .demoLink.show { opacity: 0.9; animation: demoFlow 0.8s linear infinite; }
+  .demoTarget {
+    fill: rgba(127, 230, 255, 0.12);
+    stroke: #7fe6ff;
+    stroke-width: 2;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .demoTarget.show { opacity: 1; animation: demoPing 1.4s ease-out infinite; }
+  .demoTagBg { fill: rgba(6, 16, 30, 0.84); stroke: rgba(127, 230, 255, 0.6); stroke-width: 1; }
+  .demoTag { fill: #bff3ff; font-size: 15px; font-weight: 700; dominant-baseline: central; text-anchor: middle; }
+  .demoTagG { opacity: 0; }
+  .demoTagG.show { opacity: 1; }
+  @keyframes demoPing {
+    0% { transform: scale(0.7); }
+    70%, 100% { transform: scale(1.25); }
+  }
+  @keyframes demoPulse {
+    0%, 100% { stroke-opacity: 0.9; fill-opacity: 1; }
+    50% { stroke-opacity: 0.25; fill-opacity: 0.35; }
+  }
+  @keyframes demoFlow {
+    to { stroke-dashoffset: -16; }
+  }
+  .demoCardBg {
+    fill: rgba(6, 16, 30, 0.86);
+    stroke: rgba(127, 230, 255, 0.6);
+    stroke-width: 1.5;
+    transition: stroke 0.4s ease;
+  }
+  .fx-demo.warn .demoCardBg { stroke: rgba(255, 138, 92, 0.85); }
+  .fx-demo.good .demoCardBg { stroke: rgba(91, 227, 160, 0.85); }
+  .demoTitle { fill: #7fe6ff; font-size: 20px; font-weight: 700; }
+  .demoLabel { fill: #8aa4bf; font-size: 17px; }
+  .demoValue { fill: #eaf2ff; font-size: 18px; font-weight: 700; text-anchor: end; }
+  .demoValue.warn, .demoStatus.warn { fill: #ff8a5c; }
+  .demoValue.good, .demoStatus.good { fill: #5be3a0; }
+  .demoStatus { fill: #eaf2ff; font-size: 17px; }
+  /* 感测器的侦测光锥（跟大厅节能照明同一套）：颜色写在渐层 stop 上，侦测到（good）转绿 */
+  .demoStop { stop-color: #7fe6ff; }
+  .fx-demo.good .demoStop { stop-color: #5be3a0; }
+  .demoCone { mix-blend-mode: screen; }
+  .demoZoneEdge {
+    fill: none;
+    stroke: #7fe6ff;
+    stroke-width: 2;
+    stroke-dasharray: 8 6;
+    stroke-opacity: 0.45;
+  }
+  .fx-demo.good .demoZoneEdge { stroke: #5be3a0; }
+  /* 座位上的人（跟大厅安防的人形同一套：青色半透明剪影＋四角框＋「人形 9x%」标签），时间到淡入、离席时淡出 */
+  .demoSeat {
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  .demoSeat.show { opacity: 1; }
+  /* 侧面坐姿底下的不透明深色底：挡住人身後的椅背，看起来是坐在椅子上、不是穿过椅子 */
+  .demoSeatBase {
+    fill: #0d2a3c;
+    stroke: none;
+  }
+  .demoSeatBody {
+    fill: rgba(127, 230, 255, 0.4);
+    stroke: rgba(190, 242, 255, 0.9);
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 3px rgba(79, 209, 255, 0.8));
+  }
+  .demoSeatBox {
+    fill: none;
+    stroke: #4fd1ff;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 3px rgba(79, 209, 255, 0.9));
+  }
+  /* 走过去的人（effect.walker）：跟一楼大厅 DALI 传感器的人影同一套（commercial-floor1.html 的 .dali* 样式），
+     走进侦测区时框和标签转绿、标签变「侦测到人员」 */
+  .demoWalker { opacity: 0; }
+  .demoWalkShadow { fill: rgba(0, 0, 0, 0.35); }
+  .demoWalkBody {
+    fill: rgba(127, 230, 255, 0.28);
+    stroke: rgba(190, 242, 255, 0.9);
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 3px rgba(79, 209, 255, 0.8));
+  }
+  .demoWalkBox {
+    fill: none;
+    stroke: #4fd1ff;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 3px rgba(79, 209, 255, 0.9));
+  }
+  .demoWalker.inZone .demoWalkBox { stroke: #3ddc84; filter: drop-shadow(0 0 3px rgba(61, 220, 132, 0.9)); }
+  .demoWalkTagBg { fill: rgba(6, 30, 48, 0.8); stroke: #4fd1ff; stroke-width: 1; }
+  .demoWalkTag { fill: #dff7ff; font-size: 11px; font-weight: 700; dominant-baseline: central; }
+  .demoWalker.inZone .demoWalkTagBg { stroke: #3ddc84; }
+  .demoWalker.inZone .demoWalkTag { fill: #3ddc84; }
+  .demoSeatTagBg { fill: rgba(6, 30, 48, 0.8); stroke: #4fd1ff; stroke-width: 1; }
+  .demoSeatTag { fill: #dff7ff; font-size: 13px; font-weight: 700; dominant-baseline: central; }
+  /* 空调出风（跟会议室的空调出风同一套）：天花板出风口往下飘的气流 */
+  .demoWind {
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  .demoWind.show { opacity: 0.85; }
+  .demoWind path {
+    fill: none;
+    stroke: #8fdcff;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 40 70;
+    filter: blur(3px);
+  }
+  .fx-demo.on .demoWind path { animation: demoWindFlow 1.6s linear infinite; }
+  /* 正对镜头的出风口：气圈从洞口往外放大、淡出 */
+  .demoWind .demoPuff {
+    fill: rgba(143, 220, 255, 0.18);
+    stroke: #8fdcff;
+    stroke-width: 3;
+    filter: blur(1.5px);
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+  }
+  .fx-demo.on .demoWind .demoPuff { animation: demoPuffOut 1.8s ease-out infinite; }
+  @keyframes demoPuffOut {
+    0% { transform: scale(0.8); opacity: 0.9; }
+    100% { transform: scale(2.8); opacity: 0; }
+  }
+  @keyframes demoWindFlow {
+    to { stroke-dashoffset: -220; }
+  }
+  /* 萤幕上的即时仪表板 */
+  .demoScrBg { fill: rgba(8, 18, 36, 0.94); stroke: rgba(127, 230, 255, 0.5); stroke-width: 1; }
+  .demoScrTitle { fill: #7fe6ff; font-weight: 700; }
+  .demoLive { fill: #5be3a0; }
+  .fx-demo.on .demoLive { animation: demoPulse 1.2s ease-in-out infinite; }
+  .demoKpiBg { fill: rgba(127, 230, 255, 0.08); stroke: rgba(127, 230, 255, 0.25); stroke-width: 1; }
+  .demoKpiLabel { fill: #8aa4bf; }
+  .demoKpiValue { fill: #eaf2ff; font-weight: 700; }
+  .demoBar {
+    fill: #4fd1ff;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: scaleY(0);
+    transition: transform 0.9s cubic-bezier(.2, .8, .2, 1);
+  }
+  .demoBar.alt { fill: #5be3a0; }
+  .fx-demo.on .demoBar { transform: scaleY(1); }
+  .demoLine {
+    fill: none;
+    stroke: #ffd27a;
+    stroke-width: 2;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 1.8s ease 0.3s;
+  }
+  .fx-demo.on .demoLine { stroke-dashoffset: 0; }
+  .demoAxis { stroke: rgba(127, 230, 255, 0.2); stroke-width: 1; }
+  .demoFoot { fill: #eaf2ff; }
+  .demoFoot.warn { fill: #ff8a5c; }
+  .demoFoot.good { fill: #5be3a0; }
+  @keyframes aqLinkFlow {
+    to { stroke-dashoffset: -16; }
+  }
+  @keyframes aqFumeRise {
+    0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translate(var(--dx), -110px) scale(1.4); opacity: 0; }
+  }
+
+  @keyframes tapHand {
+    0%, 60%, 100% { transform: translateY(0) scale(1); }
+    30% { transform: translateY(1.5px) scale(0.86); }
+  }
+
+  /* ============ 分割模式：正面特写时打开说明栏 → 说明栏变整面，
+     左半边是正面图（含可点萤幕），右半边是说明文字 ============ */
+  #page.split-mode #frontStage {
+    right: 50%;
+    z-index: 6;
+  }
+  #page.split-mode #infoPanel {
+    /* 左半边被正面图盖住，亮带只需要撑到画面中线（也就是 50% 之後那段间距） */
+    --panel-pad-l: clamp(16px, 4vmin, 40px);
+    width: 100%;
+    padding-left: calc(50% + var(--panel-pad-l));
+    background: rgba(8, 13, 24, 0.92);
+    /* 底色已经几乎不透明，整面毛玻璃模糊看不出差别却很吃效能，分割模式关掉 */
+    backdrop-filter: none;
+    border-left: none;
+    /* 分割模式不滑入，改成跟左边正面图同步淡入淡出 */
+    transform: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.6s;
+  }
+  /* 淡入改由 JS 跟正面图用同一组动画一起跑（enterFrontView 里），这里不再做 opacity 过渡；
+     淡出（上面那条）维持 0.6 秒 */
+  #page.split-mode #infoPanel.open {
+    opacity: 1;
+    visibility: visible;
+    transition: visibility 0s;
+  }
+  #page.split-mode #frontBackBtn {
+    z-index: 7;
+  }
+  /* 分割模式不用叉叉关闭，离开一律走「返回办公室」 */
+  #page.split-mode #infoCloseBtn {
+    display: none;
+  }
+  /* 直式画面（手机）改成上下分：上半正面图、下半说明文字 */
+  @media (max-aspect-ratio: 1/1) {
+    #page.split-mode #frontStage {
+      right: 0;
+      bottom: 50%;
+    }
+    #page.split-mode #infoPanel {
+      --panel-pad-l: clamp(12px, 3.2vmin, 28px);
+      padding-left: var(--panel-pad-l);
+      padding-top: calc(50vh + 24px);
+    }
+  }
+
+  #screenTooltip {
+    position: absolute;
+    z-index: 7;
+    transform: translate(-50%, -100%);
+    padding: 5px 12px;
+    font-size: clamp(10px, 1.6vmin, 14px);
+    white-space: nowrap;
+    color: #06131f;
+    background: rgba(127, 230, 255, 0.95);
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  /* 多个产品的名称标签（见 showListTooltip）：颜色跟一般名称标签一样，一个产品一行、前面一颗深色圆点，
+     放在设备旁边；靠设备那一侧有个小三角指向设备（高度 --arrow-y 跟着设备位置） */
+  #screenTooltip.list {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px, 0.5vmin, 5px);
+    padding: clamp(7px, 1vmin, 9px) clamp(11px, 1.5vmin, 14px);
+    font-size: clamp(10px, 1.45vmin, 13px);
+    letter-spacing: 0.3px;
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  #screenTooltip.list .tipRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  #screenTooltip.list .tipDot {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.75;
+  }
+  #screenTooltip.list::before {
+    content: "";
+    position: absolute;
+    top: var(--arrow-y, 50%);
+    width: 10px;
+    height: 10px;
+    background: inherit;
+    transform: translateY(-50%) rotate(45deg);
+  }
+  #screenTooltip.list.toRight::before { left: -4px; }
+  #screenTooltip.list.toLeft::before { right: -4px; }
+  #screenTooltip.visible {
+    opacity: 1;
+  }
+
+  /* 点小萤幕切换正面图时，新图用这层叠上去淡入，淡入完再换掉底下的图 */
+  .frontSwap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    pointer-events: none;
+    /* 跟 #frontView 一样独立成一层绘制：两层用同样方式对齐像素，换图时画面才不会微微跳动 */
+    will-change: transform, opacity, filter;
+  }
+
+  /* 正面特写时，说明栏收起来後右上角会出现这颗按钮，点了再把说明栏叫出来 */
+  #infoToggleBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 26px);
+    z-index: 4;
+    width: clamp(30px, 6vmin, 46px);
+    height: clamp(30px, 6vmin, 46px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #eaf2ff;
+    font-size: clamp(13px, 2.6vmin, 20px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: background 0.25s ease, border-color 0.25s ease, opacity 0.35s ease;
+  }
+  #infoToggleBtn .infoIcon {
+    font-weight: 700;
+    font-style: italic;
+    font-family: Georgia, serif;
+    line-height: 1;
+  }
+  #infoToggleBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+  #page.front-ready #infoPanel:not(.open) ~ #infoToggleBtn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #frontBackBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    left: clamp(10px, 3vmin, 26px);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: clamp(6px, 1.6vmin, 12px) clamp(12px, 3.2vmin, 24px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: background 0.25s ease, border-color 0.25s ease, opacity 0.35s ease;
+  }
+  #frontBackBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+  #frontBackBtn.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 换页用一层纯色 overlay 淡入盖住画面就好 */
+  #transitionOverlay {
+    position: fixed;
+    inset: 0;
+    background: #05070c;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    z-index: 10;
+  }
+  #transitionOverlay.active {
+    opacity: 1;
+  }
+
+  /* ============ 联络我们：固定在右下角的浮动按钮，所有页面共用 ============ */
+  #contactBtn {
+    position: fixed;
+    bottom: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 26px);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: clamp(5px, 1vmin, 8px);
+    padding: clamp(7px, 1.8vmin, 14px) clamp(11px, 3vmin, 22px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  #contactBtn svg {
+    width: clamp(13px, 2.2vmin, 21px);
+    height: clamp(13px, 2.2vmin, 21px);
+    flex-shrink: 0;
+  }
+  #contactBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+    box-shadow: 0 0 18px rgba(79, 209, 255, 0.35);
+  }
+
+  #contactOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(4, 8, 16, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #contactOverlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #contactModal {
+    width: min(420px, 90vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: clamp(20px, 4.5vmin, 36px) clamp(16px, 4vmin, 32px);
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    color: #eaf2ff;
+    position: relative;
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+  }
+  #contactOverlay.open #contactModal {
+    transform: scale(1);
+  }
+  #contactModal h2 {
+    margin: 0 0 18px;
+    font-size: clamp(15px, 3vmin, 24px);
+    letter-spacing: 0.5px;
+  }
+  #contactCloseBtn {
+    position: absolute;
+    top: clamp(12px, 2.4vmin, 20px);
+    right: clamp(12px, 2.4vmin, 20px);
+    width: clamp(24px, 4.8vmin, 36px);
+    height: clamp(24px, 4.8vmin, 36px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    font-size: clamp(11px, 2vmin, 16px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #contactCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+  #contactInfo {
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #contactInfo p {
+    margin: 0;
+    font-size: clamp(11px, 2vmin, 15px);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #contactInfo strong {
+    color: rgba(234, 242, 255, 0.6);
+    font-weight: 500;
+  }
+  #contactForm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #contactForm label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: rgba(234, 242, 255, 0.7);
+  }
+  #contactForm input,
+  #contactForm textarea {
+    font: inherit;
+    padding: clamp(7px, 1.5vmin, 12px) clamp(9px, 1.8vmin, 14px);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #eaf2ff;
+    resize: vertical;
+  }
+  #contactForm input:focus,
+  #contactForm textarea:focus {
+    outline: none;
+    border-color: rgba(127, 230, 255, 0.7);
+  }
+  #contactForm button[type="submit"] {
+    margin-top: 4px;
+    padding: clamp(9px, 1.8vmin, 14px);
+    font-size: clamp(11px, 2vmin, 15px);
+    color: #06131f;
+    background: #4fd1ff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.25s ease;
+  }
+  #contactForm button[type="submit"]:hover {
+    background: #7fe6ff;
+  }
+  #contactSuccessMsg {
+    margin: 14px 0 0;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: #7fe6ff;
+    text-align: center;
+  }
+  /* 数据中心子页：还没有正面图时，分割画面左半边显示占位文字 */
+  #frontStage.no-image::before {
+    content: "正面图待提供";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(127, 230, 255, 0.45);
+    font-size: clamp(12px, 2.4vmin, 20px);
+    letter-spacing: 3px;
+    background:
+      linear-gradient(rgba(79, 209, 255, 0.06) 1px, transparent 1px) 0 0 / 60px 60px,
+      linear-gradient(90deg, rgba(79, 209, 255, 0.06) 1px, transparent 1px) 0 0 / 60px 60px,
+      #0a1220;
+  }
+</style>
+</head>
+<body>
+
+<div id="page">
+  <!-- 数据中心「高压输电塔」场景：目前用占位图（poster），之後有场景图／影片再换：
+       换静态图 → 把 poster 换成图片路径；换影片 → 在 <video> 里加 <source src="video/xxx.webm" type="video/webm"> -->
+  <video id="bgVideo" poster="picture/datacenter/placeholder-tower.svg" autoplay loop muted playsinline preload="auto"></video>
+  <div id="frontStage">
+    <img id="frontView" alt="">
+    <svg id="frontHotspots" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"></svg>
+    <div id="screenHint">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M8.5 16V8.6A1.5 1.5 0 0 1 11.5 8.6V12.9A1.4 1.4 0 0 1 14.3 12.9V13.6A1.35 1.35 0 0 1 17 13.6V14.6A1.2 1.2 0 0 1 19.4 14.6V17.6C19.4 20.6 17.6 22.6 14.6 22.6H12.6C10.9 22.6 9.8 21.9 8.9 20.9L5 16.7A1.35 1.35 0 0 1 6.95 14.9L8.5 16ZM6.7 7.98L4.4 7.98A0.62 0.62 0 0 0 4.4 9.22L6.7 9.22A0.62 0.62 0 0 0 6.7 7.98zM8.1 5.83L6.48 4.2A0.62 0.62 0 0 0 5.6 5.08L7.23 6.7A0.62 0.62 0 0 0 8.1 5.83zM10.62 5.3L10.62 3A0.62 0.62 0 0 0 9.38 3L9.38 5.3A0.62 0.62 0 0 0 10.62 5.3zM12.77 6.7L14.4 5.08A0.62 0.62 0 0 0 13.52 4.2L11.9 5.83A0.62 0.62 0 0 0 12.77 6.7zM13.3 9.22L15.6 9.22A0.62 0.62 0 0 0 15.6 7.98L13.3 7.98A0.62 0.62 0 0 0 13.3 9.22z" />
+      </svg>
+      <span id="screenHintText">点选上方萤幕切换平台</span>
+    </div>
+  </div>
+  <div id="screenTooltip"></div>
+  <div id="sceneIcons"></div>
+  <button id="backBtn"><span class="backArrow">←</span>返回数据中心</button>
+  <button id="frontBackBtn"><span class="backArrow">←</span>返回高压输电塔</button>
+
+  <aside id="infoPanel">
+    <button id="infoCloseBtn" aria-label="关闭说明">✕</button>
+
+    <div id="panelDetailView" hidden>
+      <h2 id="detailTitle"></h2>
+      <p id="detailIntro"></p>
+      <div id="detailTags"></div>
+      <div id="detailProducts"></div>
+    </div>
+  </aside>
+  <button id="infoToggleBtn" aria-label="方案说明" title="方案说明"><span class="infoIcon">i</span></button>
+</div>
+
+<div id="transitionOverlay" class="active"></div>
+
+<button id="contactBtn" title="联络我们">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+  <span>联络我们</span>
+</button>
+
+<div id="contactOverlay">
+  <div id="contactModal">
+    <button id="contactCloseBtn" aria-label="关闭">✕</button>
+    <h2>联络我们</h2>
+    <div id="contactInfo">
+      <p><strong>电话</strong><span></span></p>
+      <p><strong>Email</strong><span></span></p>
+      <p><strong>地址</strong><span></span></p>
+    </div>
+    <form id="contactForm">
+      <label>姓名
+        <input type="text" name="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <label>电话
+        <input type="tel" name="phone">
+      </label>
+      <label>讯息内容
+        <textarea name="message" rows="4" required></textarea>
+      </label>
+      <button type="submit">送出</button>
+    </form>
+    <p id="contactSuccessMsg" hidden>感谢您的讯息，我们会尽快与您联系！</p>
+  </div>
+</div>
+
+<!-- 正面特写在比较高的画面（全萤幕）也看得到所有设备：要放在页面程式前面 -->
+<script src="frontfit.js"></script>
+<script>
+const transitionOverlay = document.getElementById("transitionOverlay");
+
+// 黑幕要等背景影片真的准备好能流畅播放才淡出，不然影片还在缓冲、
+// 黑幕就先撤掉的话，画面会卡顿一下（先黑一下或跳格）才追上进度。
+// 保险起见最多等 300ms，避免影片一直载不完、画面卡死在黑幕上出不来。
+let pageRevealed = false;
+function revealPage() {
+  if (pageRevealed) return;
+  pageRevealed = true;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      transitionOverlay.classList.remove("active");
+    });
+  });
+}
+const bgVideoEl = document.getElementById("bgVideo");
+if (bgVideoEl.readyState >= 2) {
+  revealPage();
+} else {
+  bgVideoEl.addEventListener("loadeddata", revealPage, { once: true });
+}
+setTimeout(revealPage, 300);
+
+// ============ 右侧说明面板：不再自动弹出，只有点场景图标看单一产品介绍时才会开 ============
+const infoPanel = document.getElementById("infoPanel");
+const infoCloseBtn = document.getElementById("infoCloseBtn");
+
+// 正面特写中打开说明栏 → 进入分割模式（说明栏整面、左半正面图、右半文字）
+function openInfoPanel() {
+  const page = document.getElementById("page");
+  if (page.classList.contains("front-mode") && !page.classList.contains("split-mode")) {
+    // 先套上分割模式的「隐藏」状态并强制排版一次，再加 open，淡入动画才会跑
+    page.classList.add("split-mode");
+    void infoPanel.offsetWidth;
+  }
+  infoPanel.classList.add("open");
+}
+function closeInfoPanel() {
+  infoPanel.classList.remove("open");
+  document.getElementById("page").classList.remove("split-mode");
+}
+
+// ============ 产品资料：场景图标、产品介绍栏都共用这份资料 ============
+// ★ 目前是排版用的占位内容，图片、文字到了再替换 ★
+//   label        ：场景上的图标文字，也是右侧说明栏的标题
+//   left / top   ：图标在场景图上的位置（占画面的 %，left 越大越右、top 越大越下）
+//   frontImage   ：点进去後左半边的正面图（还没有就不写，保留 splitView: true，左半边先留空）
+//   tags         ：说明文字下方的 • 标签
+//   desc         ：方案说明文字
+//   products     ：右侧的产品区块（name 产品名称、image 产品图片路径、desc 产品说明、link「了解更多」网址）
+//   要加方案就复制一整组 { ... }，换一个代号（例如 solution3）
+const productData = {
+  solution1: {
+    label: "解决方案一（待命名）", left: 34, top: 46,
+    splitView: true,
+    tags: ["标签一", "标签二", "标签三"],
+    desc: "方案说明文字待提供。",
+    products: [
+      { name: "产品名称一（待提供）", image: null, video: null, desc: "产品说明待提供。", link: "#" },
+      { name: "产品名称二（待提供）", image: null, video: null, desc: "产品说明待提供。", link: "#" }
+    ]
+  },
+  solution2: {
+    label: "解决方案二（待命名）", left: 64, top: 58,
+    splitView: true,
+    tags: ["标签一", "标签二", "标签三"],
+    desc: "方案说明文字待提供。",
+    products: [
+      { name: "产品名称一（待提供）", image: null, video: null, desc: "产品说明待提供。", link: "#" },
+      { name: "产品名称二（待提供）", image: null, video: null, desc: "产品说明待提供。", link: "#" }
+    ]
+  }
+};
+
+// ============ 场景图标：每个产品一个固定显示的标签，点图标开产品介绍 ============
+// （这页不画发光线条/锚点，图标直接标在实际物件位置上）
+const sceneIconsContainer = document.getElementById("sceneIcons");
+const bgVideo = document.getElementById("bgVideo");
+const sceneIconEls = {};
+
+Object.keys(productData).forEach((id) => {
+  const p = productData[id];
+
+  const btn = document.createElement("button");
+  btn.className = "scene-icon";
+  btn.textContent = p.label;
+  // 实际 top/left 由 layoutSceneLines() 依照片裁切状况换算成 px 後设定
+  btn.addEventListener("click", () => {
+    // 有正面图、或标记 splitView（正面图还没给，左半边先留空）的方案，都走分割画面
+    if (p.frontImage || p.splitView) enterFrontView(id);
+    else openProductDetail(id);
+  });
+  sceneIconsContainer.appendChild(btn);
+  sceneIconEls[id] = btn;
+});
+
+// 背景照片用 object-fit: cover 铺满画面，随视窗长宽比不同会裁切左右或上下；
+// 这里自己算一次「cover」会怎麽缩放/裁切，让图标不管视窗怎麽缩放
+// 都能准确对齐照片里实际物件的位置
+function getCoverGeometry() {
+  const cw = window.innerWidth;
+  const ch = window.innerHeight;
+  const iw = bgVideo.videoWidth || 1920; // 中继资料还没到时先当 16:9（所有背景影片都是 16:9）
+  const ih = bgVideo.videoHeight || 1080;
+  if (!iw || !ih) {
+    return { offsetX: 0, offsetY: 0, dispW: cw, dispH: ch };
+  }
+  const scale = Math.max(cw / iw, ch / ih);
+  const dispW = iw * scale;
+  const dispH = ih * scale;
+  return { offsetX: (cw - dispW) / 2, offsetY: (ch - dispH) / 2, dispW, dispH };
+}
+
+function layoutSceneLines() {
+  const geo = getCoverGeometry();
+
+  Object.keys(productData).forEach((id) => {
+    const p = productData[id];
+    const x1 = geo.offsetX + (p.left / 100) * geo.dispW;
+    const y1 = geo.offsetY + (p.top / 100) * geo.dispH;
+
+    sceneIconEls[id].style.left = x1 + "px";
+    sceneIconEls[id].style.top = y1 + "px";
+  });
+}
+layoutSceneLines();
+// 影片中继资料（videoWidth/videoHeight）载入前先退回容器比例，
+// loadedmetadata 之後再算一次精确位置
+if (bgVideo.readyState >= 1) {
+  layoutSceneLines();
+} else {
+  bgVideo.addEventListener("loadedmetadata", layoutSceneLines);
+}
+// 伸缩视窗时一个画面最多算一次（见 frontfit.js 的 onResizeFrame）
+onResizeFrame(layoutSceneLines);
+
+// 场景图标稍微延迟浮现，避免跟黑幕淡出动画抢戏
+setTimeout(() => {
+  Object.values(sceneIconEls).forEach((el) => el.classList.add("visible"));
+}, 700);
+
+// ============ 反白逻辑：场景图标点开产品介绍时反白 ============
+function setLit(id) {
+  Object.entries(sceneIconEls).forEach(([pid, el]) => el.classList.toggle("lit", pid === id));
+}
+function clearLit() {
+  Object.values(sceneIconEls).forEach((el) => el.classList.remove("lit"));
+}
+
+// ============ 产品介绍栏：点场景图标时，右侧面板显示单一方案介绍画面 ============
+// 结构：标题（方案名称）→ 方案介绍文字 → 一个或多个产品区块
+// （每个产品区块：产品名称 → 产品图片／说明文字左右并排；
+//  如果产品名称跟方案标题一样，就不重复显示产品名称小标题）
+const panelDetailView = document.getElementById("panelDetailView");
+const detailTitle = document.getElementById("detailTitle");
+const detailIntro = document.getElementById("detailIntro");
+const detailTags = document.getElementById("detailTags");
+const detailProducts = document.getElementById("detailProducts");
+
+function renderProductMedia(prod) {
+  if (prod.video) return `<video src="${prod.video}" controls></video>`;
+  // decoding="async"：图片在背景解码，说明栏跟着转场出现时不会卡住动画
+  if (prod.image) return `<img src="${prod.image}" alt="${prod.name}" decoding="async">`;
+  return `<div class="mediaPlaceholder">尚未提供产品图片</div>`;
+}
+
+function openProductDetail(id) {
+  const p = productData[id];
+  setLit(id);
+
+  detailTitle.textContent = p.label;
+  detailIntro.textContent = p.desc || "";
+  // 换方案时清掉上一次的产品凸显状态
+  detailProducts.classList.remove("has-active");
+  detailTags.innerHTML = (p.tags || []).map((tag) => `<span class="detailTag"><span class="tagHash">•</span>${tag}</span>`).join("");
+
+  detailProducts.innerHTML = p.products.map((prod) => `
+    <div class="productBlock">
+      <div class="productMediaRow">
+        <div class="productMediaBox">${renderProductMedia(prod)}</div>
+        <div class="productTextCol">
+          ${prod.name && prod.name !== p.label ? `<h3 class="productName">${prod.name}</h3>` : ""}
+          <p class="productDescText">${prod.desc}</p>
+          ${prod.link ? `<a class="productMoreLink" href="${prod.link}" target="_blank" rel="noopener">了解更多<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9" /></svg></a>` : ""}
+        </div>
+      </div>
+    </div>
+  `).join("");
+
+  panelDetailView.hidden = false;
+  openInfoPanel();
+}
+
+// 「了解更多」网址还没填（还是 "#"）的时候，点了先不动作，免得开出一个重复的分页
+detailProducts.addEventListener("click", (event) => {
+  if (event.target.closest('.productMoreLink[href="#"]')) event.preventDefault();
+});
+
+function closeProductDetail() {
+  clearLit();
+  panelDetailView.hidden = true;
+  closeInfoPanel();
+}
+
+infoCloseBtn.addEventListener("click", closeProductDetail);
+
+// ============ 正面特写转场：以图标位置为中心放大推近，再淡入正面图 ============
+const FRONT_ZOOM = 2.6;
+const pageEl = document.getElementById("page");
+const frontView = document.getElementById("frontView");
+const frontBackBtn = document.getElementById("frontBackBtn");
+let frontActive = false;
+let frontBusy = false;
+let frontProductId = null;
+
+// ============ 正面图裁切：自己算 cover，让图片和可点区域用同一组位移，永远对齐 ============
+// 分割画面左半边比较窄，图片只看得到中间一段；方案可以用 focusX（0~1，预设 0.5 置中）
+// 指定要以图片的哪个横向位置为中心裁切。可点区域的 viewBox 跟着同一组位移算，
+// 所以 points 一律写原图像素座标就好，不管图多大、视窗什麽比例都对得上。
+// 远景图可以用 frontZoom（预设 1）再放大，focusY（0~1，预设 0.5）指定纵向的裁切中心
+const frontStage = document.getElementById("frontStage");
+let frontFocusX = 0.5;
+let frontFocusY = 0.5;
+let frontZoom = 1;
+
+function layoutFrontStage() {
+  const iw = frontView.naturalWidth;
+  const ih = frontView.naturalHeight;
+  const cw = frontStage.clientWidth;
+  const ch = frontStage.clientHeight;
+  if (!iw || !ih || !cw || !ch) return;
+  // frontKeep：这个方案一定要看得到的左右范围，画面比较高（全萤幕）时图片缩小到放得下（见 frontfit.js）
+  const scale = frontKeepScale(Math.max(cw / iw, ch / ih) * frontZoom, cw, frontKeep);
+  const dispW = iw * scale;
+  const dispH = ih * scale;
+  // 让焦点落在容器正中间，但不能让图片边缘露出空白；保留范围有一部分在画面外就往内移
+  // 位置取整数像素：小数位置在不同图层会被各自四舍五入，换图淡入／淡出时画面会微微跳一下
+  const ox = frontKeepOx(cw / 2 - frontFocusX * dispW, scale, cw, dispW, frontKeep);
+  // 图片比左半边矮的话贴齐下方，上面那条用深色顶栏补
+  const oy = dispH < ch ? Math.round(ch - dispH) : Math.round(Math.min(0, Math.max(ch - dispH, ch / 2 - frontFocusY * dispH)));
+  updateFrontBand(frontStage, oy);
+  // 直接设定图片框的尺寸和位置（框的比例跟原图一样，object-fit 不会再裁），放大倍率才能超过 cover
+  const styles = { width: dispW + "px", height: dispH + "px", left: ox + "px", top: oy + "px" };
+  [frontView, ...frontStage.querySelectorAll(".frontSwap")].forEach((el) => Object.assign(el.style, styles));
+  frontHotspots.setAttribute("viewBox", `${-ox / scale} ${-oy / scale} ${cw / scale} ${ch / scale}`);
+  placeAllTapHands();
+}
+// 正面图真正载入完成时再排一次版：网速慢时图片可能比 decodeImg 的 3 秒上限还晚到，
+// 那时 layoutFrontStage 量不到图片尺寸会直接跳过，可点区域就停在旧位置（错位，要重新整理才对）
+[frontView, typeof frontView2 !== "undefined" ? frontView2 : null].forEach((img) => {
+  if (img) img.addEventListener("load", () => {
+    if (pageEl.classList.contains("front-mode")) layoutFrontStage();
+  });
+});
+onResizeFrame(() => {
+  if (!pageEl.classList.contains("front-mode")) return;
+  layoutFrontStage();
+  // 视窗大小变了，产品名称提示的位置已经不对，先收起来
+  hideScreenTooltip();
+});
+
+// 动画被取消时 .finished 会 reject，这里统一吞掉，
+// 避免 await 後面「解除 busy 状态」的程式被跳过、整个转场卡死。
+// 另外加一个保险：动画在「预定时间＋0.5 秒」内还没结束（例如转场途中切到别的分页、
+// 浏览器暂停绘制），就不等了直接往下走，转场不会卡在一半
+function animDone(anim) {
+  const end = anim.effect ? anim.effect.getComputedTiming().endTime : 0;
+  const limit = (Number.isFinite(end) ? end : 0) + 500;
+  return Promise.race([
+    anim.finished.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, limit))
+  ]);
+}
+// 图片解码最多等 3 秒，载不到就算了照样往下走，不要卡在等图
+function decodeImg(img) {
+  return Promise.race([
+    img.decode().catch(() => console.warn("图片载入失败：", img.src)),
+    new Promise((resolve) => setTimeout(resolve, 3000))
+  ]);
+}
+
+// 刚回到办公室的一小段时间内不接受再进入（场景图标还在淡入），避免误触又跳回正面画面
+let frontCooldownUntil = 0;
+
+async function enterFrontView(id) {
+  if (frontBusy || frontActive || performance.now() < frontCooldownUntil) return;
+  frontBusy = true;
+  try {
+    const p = productData[id];
+    closeProductDetail();
+    setLit(id);
+
+    // 放大中心点 = 图标在画面上的位置（离开时镜头从这里拉远回办公室）
+    const icon = sceneIconEls[id];
+    const ox = parseFloat(icon.style.left) || window.innerWidth / 2;
+    const oy = parseFloat(icon.style.top) || window.innerHeight / 2;
+    bgVideo.style.transformOrigin = `${ox}px ${oy}px`;
+
+    frontView.getAnimations().forEach((a) => a.cancel());
+    frontView.style.opacity = "";
+    // 没有正面图（splitView）就把图拿掉，左半边留空
+    if (p.frontImage) frontView.src = p.frontImage;
+    else frontView.removeAttribute("src");
+    frontStage.classList.toggle("no-image", !p.frontImage);
+    frontTargetImage = p.frontImage || null;
+
+    // 点下去马上开始推近、场景图标马上收起来，不要先等正面图解码。
+    // 以前是先等解码（最久 3 秒）才开始动，这段时间画面停在办公室像是没反应，
+    // 等解码完才突然跳进正面画面，看起来像「回到办公室後又自己跳回去」
+    pageEl.classList.add("front-mode");
+
+    // 镜头先往图标位置推近
+    // （影片不暂停：暂停後再恢复播放，解码器要重新起步，回到办公室时会顿抖约半秒）
+    bgVideo.getAnimations().forEach((a) => a.cancel());
+    const zoomIn = bgVideo.animate([
+      { transform: "scale(1)", filter: "blur(0px)", opacity: 1 },
+      { opacity: 1, offset: 0.5 },
+      { transform: `scale(${FRONT_ZOOM})`, filter: "blur(6px)", opacity: 0 }
+    ], { duration: 1000, easing: "cubic-bezier(0.55, 0, 0.8, 0.35)", fill: "forwards" });
+    // 推近完影片已经完全看不见，但「放大 2.6 倍＋模糊」的状态留着的话，浏览器每一格还是要
+    // 处理一张放大模糊的全萤幕影片，正面画面会变卡。改成单纯 opacity 0（不模糊、不放大）
+    animDone(zoomIn).then(() => {
+      // 已经被取消（idle）就不用处理；正常结束或等太久都改成单纯看不见的状态
+      if (!pageEl.classList.contains("front-mode") || zoomIn.playState === "idle") return;
+      bgVideo.style.opacity = "0";
+      zoomIn.cancel();
+    });
+
+    // 推近的同时解码正面图；推近到一半（550ms）且图准备好，说明栏和正面图才一起淡入
+    await Promise.all([
+      p.frontImage ? decodeImg(frontView) : null,
+      new Promise((resolve) => setTimeout(resolve, 550))
+    ]);
+    openProductDetail(id);
+    // 分割模式已经套上（左半边尺寸确定了），依这个方案的焦点算正面图裁切
+    frontFocusX = p.focusX != null ? p.focusX : 0.5;
+    frontFocusY = p.focusY != null ? p.focusY : 0.5;
+    frontZoom = p.frontZoom || 1;
+    // 这个方案一定要看得到的左右范围（所有设备、小卡、标签；见 frontfit.js）
+    frontKeep = frontKeepRange(p);
+    layoutFrontStage();
+    // 正面图和右侧说明栏用完全同一组动画（同样的模糊→清晰、微微放大、时间与曲线），两边同步出来；
+    // 缩放幅度小一点、时间长一点、曲线前段不要冲太快，才不会有「弹出来」的感觉
+    const FRONT_IN = { duration: 1200, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+    // 说明栏是整面宽、左半被正面图盖住，模糊只做在右半的内容上（整面模糊每格都很吃效能，进场会顿）
+    infoPanel.animate([
+      { opacity: 0 },
+      { opacity: 1 }
+    ], FRONT_IN);
+    panelDetailView.animate([
+      { transform: "scale(0.97)", filter: "blur(6px)" },
+      { transform: "scale(1)", filter: "blur(0px)" }
+    ], FRONT_IN);
+    const fadeIn = frontView.animate([
+      { transform: "scale(0.97)", filter: "blur(6px)", opacity: 0 },
+      { transform: "scale(1)", filter: "blur(0px)", opacity: 1 }
+    ], { ...FRONT_IN, fill: "forwards" });
+    await animDone(fadeIn);
+    // 淡入完把动画留下的「blur(0)／scale(1)」状态清掉、改用一般的 opacity 1，
+    // 图片才不会一直多一层滤镜绘制；切换萤幕时叠上去的新图跟底下的图才会完全一致、不会跳一下
+    frontView.style.opacity = "1";
+    fadeIn.cancel();
+
+    frontActive = true;
+    frontProductId = id;
+    history.replaceState(null, "", location.pathname + location.search + "#" + id);
+    frontBackBtn.classList.add("visible");
+    renderScreenHotspots(id);
+    pageEl.classList.add("front-ready");
+  } catch (e) {
+    // 进场中途出错：办公室已经被收起来了，要整个还原，不然会卡在没有返回按钮的画面
+    console.error("进入正面特写失败：", e);
+    bgVideo.getAnimations().forEach((a) => a.cancel());
+    frontView.getAnimations().forEach((a) => a.cancel());
+    bgVideo.style.opacity = "";
+    frontView.style.opacity = "";
+    closeProductDetail();
+    pageEl.classList.remove("front-mode", "split-mode", "front-ready");
+    // 没有正面图的方案会加 no-image（左半边画深色占位格线）；不拿掉的话 frontStage 变回全画面後会整片盖住背景图
+    frontStage.classList.remove("no-image");
+  } finally {
+    frontBusy = false;
+  }
+}
+
+async function exitFrontView() {
+  if (frontBusy || !frontActive) return;
+  frontBusy = true;
+  try {
+    frontBackBtn.classList.remove("visible");
+    pageEl.classList.remove("front-ready");
+    hideScreenTooltip();
+    // 如果刚好在切换萤幕画面，等目前这次换完就停（不再接着换排队中的图），再离开
+    frontTargetImage = null;
+    if (swapPromise) await swapPromise;
+
+    // 说明栏和正面图淡出的同时，镜头从推近的位置拉远回办公室
+    clearLit();
+    infoPanel.classList.remove("open");
+    bgVideo.play().catch(() => {});   // 背景影片被隐藏时浏览器可能暂停，回来时确保继续播
+
+    // 先把进场时留着的动画（fill: forwards）清掉，再用 fill: "both" 的离场动画接手：
+    // 同一个元素上只留一组动画，结束时清掉也不会有一格画面闪回进场的状态
+    frontView.getAnimations().forEach((a) => a.cancel());
+    frontView.animate([
+      { opacity: 1 },
+      { opacity: 0 }
+    ], { duration: 500, easing: "ease", fill: "both" });
+
+    // 模糊在前半段就清完，後段只剩缩放；曲线用尾巴比较短的 ease-out，
+    // 避免最後一直做极细微的缩放＋模糊重绘，看起来像画面在抖
+    // （fill: "both" 让延迟的 300ms 内也维持推近、看不见的状态）
+    bgVideo.getAnimations().forEach((a) => a.cancel());
+    await animDone(bgVideo.animate([
+      { transform: `scale(${FRONT_ZOOM})`, filter: "blur(6px)", opacity: 0 },
+      { opacity: 1, offset: 0.4 },
+      { filter: "none", offset: 0.5 },
+      // 结束状态跟平常一模一样（filter: none），动画清掉时才不会因为换绘制方式又跳一下
+      { transform: "scale(1)", filter: "none", opacity: 1 }
+    ], { duration: 1000, delay: 300, easing: "cubic-bezier(0.33, 1, 0.68, 1)", fill: "both" }));
+  } catch (e) {
+    console.error("离开正面特写失败：", e);
+  } finally {
+    // 不管动画有没有顺利跑完，都一定把状态还原，确保可以再点一次
+    bgVideo.getAnimations().forEach((a) => a.cancel());
+    frontView.getAnimations().forEach((a) => a.cancel());
+    bgVideo.style.opacity = "";
+    frontView.style.opacity = "";
+    // 拿掉分割模式时说明栏会从「整面隐藏」变回「收在右边」，
+    // 先关掉过渡效果，免得它又从画面上滑出去一次
+    infoPanel.classList.remove("open");
+    infoPanel.style.transition = "none";
+    pageEl.classList.remove("front-mode", "split-mode", "front-ready");
+    // 没有正面图的方案会加 no-image（左半边画深色占位格线）；不拿掉的话 frontStage 变回全画面後会整片盖住背景图
+    frontStage.classList.remove("no-image");
+    void infoPanel.offsetWidth;
+    infoPanel.style.transition = "";
+    panelDetailView.hidden = true;
+    // 先停掉设备效果的计时器（例如 UNOnext 的数值变化），再清掉可点区域
+    frontHotspots.querySelectorAll(".screen-hotspot").forEach((g) => { if (g._fx) g._fx._setOn(false); });
+    frontHotspots.innerHTML = "";
+    frontActive = false;
+    history.replaceState(null, "", location.pathname + location.search);
+    frontBusy = false;
+    frontCooldownUntil = performance.now() + 900;
+  }
+}
+
+frontBackBtn.addEventListener("click", exitFrontView);
+document.getElementById("infoToggleBtn").addEventListener("click", (event) => {
+  // 不让这次点击冒泡到 document，不然会被「点外面就关说明框」的逻辑马上关掉
+  event.stopPropagation();
+  if (frontProductId) openProductDetail(frontProductId);
+});
+
+// ============ 正面图上的可点萤幕：点哪个小萤幕，整个画面就换成那个平台的正面图 ============
+// （只换画面，右侧说明栏是看整个方案的，所以不受影响）
+const SVG_NS = "http://www.w3.org/2000/svg";
+const frontHotspots = document.getElementById("frontHotspots");
+const screenTooltip = document.getElementById("screenTooltip");
+// 点选手指图示（24x24 座标）：食指朝上、中指到小指弯成指节、左下大拇指，整只手是一条完整的外框（不是几块图形拼起来，没有接缝）；
+// 指尖上方五条点击光芒（左、左上、上、右上、右）。跟提示列的地标同一个淡蓝色＋细深色边
+const TAP_HAND_PATH = "M8.5 16V8.6A1.5 1.5 0 0 1 11.5 8.6V12.9A1.4 1.4 0 0 1 14.3 12.9V13.6A1.35 1.35 0 0 1 17 13.6V14.6A1.2 1.2 0 0 1 19.4 14.6V17.6C19.4 20.6 17.6 22.6 14.6 22.6H12.6C10.9 22.6 9.8 21.9 8.9 20.9L5 16.7A1.35 1.35 0 0 1 6.95 14.9L8.5 16ZM6.7 7.98L4.4 7.98A0.62 0.62 0 0 0 4.4 9.22L6.7 9.22A0.62 0.62 0 0 0 6.7 7.98zM8.1 5.83L6.48 4.2A0.62 0.62 0 0 0 5.6 5.08L7.23 6.7A0.62 0.62 0 0 0 8.1 5.83zM10.62 5.3L10.62 3A0.62 0.62 0 0 0 9.38 3L9.38 5.3A0.62 0.62 0 0 0 10.62 5.3zM12.77 6.7L14.4 5.08A0.62 0.62 0 0 0 13.52 4.2L11.9 5.83A0.62 0.62 0 0 0 12.77 6.7zM13.3 9.22L15.6 9.22A0.62 0.62 0 0 0 15.6 7.98L13.3 7.98A0.62 0.62 0 0 0 13.3 9.22z";
+const TAP_HAND_SCALE = 1.5;
+// 手指在萤幕上一律同样大小（TAP_HAND_PX 像素），不管各张图放大多少倍、视窗多大（各页面都用同一个数字）：
+// 可点区域的 svg 是 viewBox＋slice 铺满，1 个座标单位 = max(宽比, 高比) 个萤幕像素，用这个反推要缩放多少
+// （svg 还没显示、量不到大小时，先用上面的 TAP_HAND_SCALE）
+const TAP_HAND_PX = 28;
+function placeTapHand(handPos) {
+  const svg = handPos.ownerSVGElement;
+  const vb = svg && svg.viewBox.baseVal;
+  if (!vb || !vb.width || !svg.clientWidth) return;
+  const unitPx = Math.max(svg.clientWidth / vb.width, svg.clientHeight / vb.height);
+  const s = TAP_HAND_PX / 24 / unitPx;
+  const d = handPos.dataset;
+  // 食指指尖（图示座标 10, 7.1，光芒在它上面）点在产品正中间，手掌垂在下面；平板按钮这种指定位置的（beside）照旧整只手指置中放在指定位置
+  const [ax, ay] = d.beside ? [12, 12] : [10, 7.1];
+  handPos.setAttribute("transform", `translate(${+d.cx - ax * s} ${+d.cy - ay * s}) scale(${s})`);
+}
+function placeAllTapHands() {
+  document.querySelectorAll(".tapHandPos").forEach(placeTapHand);
+}
+function renderScreenHotspots(id) {
+  const p = productData[id];
+  // 每次进来都重新建立可点区域，所以手指全部重新出现
+  frontHotspots.innerHTML = "";
+  // 没有可点区域的方案就不显示提示；有的话用方案自己的提示文字（没写就用预设）
+  document.getElementById("screenHint").style.display = (p.screens && p.screens.length) ? "" : "none";
+  document.getElementById("screenHintText").textContent = p.hint || "点选上方萤幕切换平台";
+  // 一进来画面上显示的是哪台萤幕的平台，右侧说明栏就先凸显那个产品
+  const initialScreen = (p.screens || []).find((s) => s.image === p.frontImage);
+  setActiveProduct(initialScreen ? initialScreen.product : null);
+  (p.screens || []).forEach((screen, i) => {
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute("class", "screen-hotspot");
+    g.classList.toggle("lit", screen === initialScreen);
+    // 记住这个区域对应哪个设备（setLinkedBusy 用 product 找萤幕）
+    g._screen = screen;
+
+    // 这个区域有设定动画效果的话（例如新风机出风），先画在底层，选中时才淡入
+    if (screen.effect && screen.effect.type === "airflow") {
+      g.appendChild(createAirflowEffect(screen.effect, i));
+    }
+    // 有自己流程（计时器）的效果存在 g._fx，选中／取消时由 syncEffectAnimations 呼叫 _setOn
+    if (screen.effect && screen.effect.type === "aqLink") {
+      g._fx = createAqLinkEffect(screen.effect, i);
+      g.appendChild(g._fx);
+    }
+    // 通用设备互动（外框、讯号线、状态卡、萤幕仪表板）
+    if (screen.effect && screen.effect.type === "demo") {
+      g._fx = createDemoEffect(screen.effect);
+      g.appendChild(g._fx);
+    }
+
+    const shape = document.createElementNS(SVG_NS, "polygon");
+    shape.setAttribute("class", "screenShape");
+    shape.setAttribute("points", screen.points);
+    g.appendChild(shape);
+
+    // 手指指尖点在产品正中间（位置见 placeTapHand）
+    const pts = screen.points.split(" ").map((s) => s.split(",").map(Number));
+    const cx = pts.reduce((sum, pt) => sum + pt[0], 0) / pts.length;
+    const cy = pts.reduce((sum, pt) => sum + pt[1], 0) / pts.length;
+    const handPos = document.createElementNS(SVG_NS, "g");
+    handPos.setAttribute("transform", `translate(${cx - 12 * TAP_HAND_SCALE} ${cy - 12 * TAP_HAND_SCALE}) scale(${TAP_HAND_SCALE})`);
+    handPos.setAttribute("class", "tapHandPos");
+    handPos.dataset.cx = cx;
+    handPos.dataset.cy = cy;
+    requestAnimationFrame(() => placeTapHand(handPos));
+    const hand = document.createElementNS(SVG_NS, "path");
+    hand.setAttribute("class", "tapHand");
+    hand.setAttribute("d", TAP_HAND_PATH);
+    // 手指从产品中间往下伸出，伸到可点区域外面的部分点了也要算点到这个设备
+    hand.style.pointerEvents = "all";
+    handPos.appendChild(hand);
+    g.appendChild(handPos);
+
+    // 滑过时显示的名称：一次对应多个产品的话，名字用「／」串起来
+    // （多个产品时传名称阵列，名称标签一个产品一行、放在设备旁边，见 showListTooltip）
+    const names = [].concat(screen.product).map((i) => p.products[i].name.trim());
+    const name = names.length > 1 ? names : names[0];
+    g.addEventListener("mouseenter", () => showScreenTooltip(g, name));
+    g.addEventListener("mouseleave", hideScreenTooltip);
+    g.addEventListener("click", () => selectScreen(g, screen));
+    frontHotspots.appendChild(g);
+  });
+  // 刚进来还没选任何设备，设备动画先停着
+  syncEffectAnimations();
+}
+
+// 新风机效果（座标都是原图像素）：
+//   左边进风口（effect.intakeX, intakeY）：一团灰褐色的脏空气，一直有烟团被吸进机器、越变越小淡掉
+//   右边出风口（effect.x, effect.y）：一道从出风口往外扩散、越来越淡的半透明绿色风带，
+//   里面有一道亮光一直往外流动，还有绿叶顺着风飘出去，代表洁净空气
+// 风带外形（相对出风口）：出口处跟管口一样宽，往右微微往下弯、慢慢变宽；
+// 长度约 230，在房间右侧墙角（蓝色灯条）之前就淡掉
+const BEAM_LENGTH = 230;
+const BEAM_SHAPE = "M0,-24 C80,-30 160,-14 230,0 L235,108 C160,84 80,52 0,24 Z";
+// 圆点飘的路线（都在风带范围内）
+const LEAF_PATHS = [
+  "M12,-4 C80,-14 160,2 230,30",
+  "M12,8 C85,12 160,40 225,78",
+  "M12,-10 C75,-22 150,-8 232,12",
+  "M12,2 C80,24 145,56 212,92",
+  "M12,0 C82,-2 160,20 230,52"
+];
+// 进风口左边那团脏空气：固定飘着的烟团（相对进风口的位置、大小）
+// （dark: true 是比较黑的烟，跟灰褐色的混在一起才有「乌烟瘴气」的层次）
+const SMOKE_HAZE = [
+  { x: -130, y: 20, r: 56 }, { x: -85, y: -12, r: 50 }, { x: -175, y: -22, r: 46, dark: true },
+  { x: -115, y: -48, r: 42 }, { x: -60, y: 34, r: 40, dark: true }, { x: -205, y: 18, r: 40 },
+  { x: -155, y: 58, r: 38, dark: true }, { x: -48, y: -32, r: 34 }, { x: -95, y: 62, r: 34 }
+];
+// 被吸进去的烟团：从这些起点弯进进风口（0,0）
+const SMOKE_PUFFS = [
+  { sx: -175, sy: -40, cx: -90, cy: -55 }, { sx: -160, sy: 45, cx: -80, cy: 50 },
+  { sx: -195, sy: 5, cx: -100, cy: -10 }, { sx: -130, sy: -70, cx: -60, cy: -40 },
+  { sx: -140, sy: 70, cx: -50, cy: 35 }, { sx: -185, sy: -15, cx: -95, cy: 20 }
+];
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+  return el;
+}
+
+function createAirflowEffect(effect, index) {
+  const fx = svgEl("g", { class: "fx-airflow" });
+
+  // ---- 左边：乌烟瘴气 ----
+  // 两种烟：灰褐色（主体，在深色墙上看得清楚）和深黑色（混在里面增加脏污感）
+  const gradId = `fx-smoke-grad-${index}`;
+  const darkGradId = `fx-smoke-dark-${index}`;
+  const defs = svgEl("defs");
+  [
+    [gradId, [["0%", "rgba(175,155,120,0.95)"], ["50%", "rgba(140,122,95,0.75)"], ["100%", "rgba(110,95,75,0)"]]],
+    [darkGradId, [["0%", "rgba(45,40,34,0.95)"], ["50%", "rgba(55,48,40,0.7)"], ["100%", "rgba(60,52,44,0)"]]]
+  ].forEach(([id, stops]) => {
+    const grad = svgEl("radialGradient", { id });
+    stops.forEach(([offset, color]) => grad.appendChild(svgEl("stop", { offset, "stop-color": color })));
+    defs.appendChild(grad);
+  });
+  fx.appendChild(defs);
+
+  const smoke = svgEl("g", { class: "fx-smoke", transform: `translate(${effect.intakeX} ${effect.intakeY})` });
+  SMOKE_HAZE.forEach((h, k) => {
+    // 固定的烟团：慢慢忽浓忽淡、左右飘动
+    const blob = svgEl("circle", { cx: h.x, cy: h.y, r: h.r, fill: `url(#${h.dark ? darkGradId : gradId})` });
+    const dur = `${3 + (k % 3) * 0.7}s`;
+    blob.appendChild(svgEl("animate", { attributeName: "opacity", values: "0.7;1;0.7", dur, repeatCount: "indefinite" }));
+    blob.appendChild(svgEl("animate", { attributeName: "cx", values: `${h.x};${h.x + 10};${h.x}`, dur, repeatCount: "indefinite" }));
+    smoke.appendChild(blob);
+  });
+  SMOKE_PUFFS.forEach((s, k) => {
+    // 被吸进去的烟团：沿着弯曲路线飘向进风口，越靠近越小、最後淡掉
+    const dur = `${2.6 + (k % 3) * 0.4}s`;
+    const begin = `${-k * 0.5}s`;
+    const puff = svgEl("circle", { r: 28, fill: `url(#${k % 2 ? darkGradId : gradId})` });
+    const motion = svgEl("animateMotion", { dur, begin, repeatCount: "indefinite", path: `M${s.sx},${s.sy} Q${s.cx},${s.cy} 4,0` });
+    puff.appendChild(motion);
+    puff.appendChild(svgEl("animate", { attributeName: "r", values: "34;22;8", dur, begin, repeatCount: "indefinite" }));
+    puff.appendChild(svgEl("animate", { attributeName: "opacity", values: "0;0.9;0.8;0", keyTimes: "0;0.2;0.75;1", dur, begin, repeatCount: "indefinite" }));
+    smoke.appendChild(puff);
+  });
+  fx.appendChild(smoke);
+
+  // ---- 右边：绿色洁净气流 ----
+  const clean = svgEl("g", { class: "fx-clean", transform: `translate(${effect.x} ${effect.y})` });
+  fx.appendChild(clean);
+
+  // 风带的渐层：出风口最浓、往外渐渐透明（userSpaceOnUse 让渐层沿着风带的方向走）
+  const beamGradId = `fx-beam-grad-${index}`;
+  const beamGrad = svgEl("linearGradient", { id: beamGradId, gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: BEAM_LENGTH, y2: 50 });
+  [["0", "rgba(175,240,150,0.7)"], ["0.45", "rgba(190,248,170,0.4)"], ["1", "rgba(205,252,190,0)"]]
+    .forEach(([offset, color]) => beamGrad.appendChild(svgEl("stop", { offset, "stop-color": color })));
+  // 风带里流动的亮光：一段比较亮的区块，从出风口一直往外移动
+  const shineGradId = `fx-shine-grad-${index}`;
+  const shineGrad = svgEl("linearGradient", { id: shineGradId, gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: BEAM_LENGTH, y2: 50 });
+  [[-0.3, "rgba(220,255,200,0)"], [-0.15, "rgba(220,255,200,0.55)"], [0, "rgba(220,255,200,0)"]].forEach(([start, color]) => {
+    const stop = svgEl("stop", { offset: 0, "stop-color": color });
+    stop.appendChild(svgEl("animate", { attributeName: "offset", values: `${start};${start + 1.3}`, dur: "2.2s", repeatCount: "indefinite" }));
+    shineGrad.appendChild(stop);
+  });
+  // 圆点的渐层：中心接近白色、外圈淡绿，像一颗颗发亮的洁净空气粒子
+  const leafGradId = `fx-leaf-grad-${index}`;
+  const leafGrad = svgEl("radialGradient", { id: leafGradId });
+  [["0", "rgba(245,255,240,1)"], ["0.6", "rgba(200,250,180,0.9)"], ["1", "rgba(180,245,160,0.4)"]]
+    .forEach(([offset, color]) => leafGrad.appendChild(svgEl("stop", { offset, "stop-color": color })));
+  defs.appendChild(beamGrad);
+  defs.appendChild(shineGrad);
+  defs.appendChild(leafGrad);
+
+  const beam = svgEl("g", { class: "fx-beam" });
+  beam.appendChild(svgEl("path", { d: BEAM_SHAPE, fill: `url(#${beamGradId})` }));
+  const shine = svgEl("path", { d: BEAM_SHAPE, fill: `url(#${shineGradId})` });
+  beam.appendChild(shine);
+  clean.appendChild(beam);
+
+  // 圆点：沿着风带飘出去，最後淡掉；每条路线 2 颗、错开出发，用负的 begin 让一出现就已经有圆点在飘
+  LEAF_PATHS.forEach((path, k) => {
+    const dur = 3 + (k % 3) * 0.5;
+    for (let n = 0; n < 2; n++) {
+      const begin = `${-k * 0.6 - (n * dur) / 2}s`;
+      const dot = svgEl("circle", { class: "fx-leaf", r: [5, 6.5, 4.5][(k + n) % 3], fill: `url(#${leafGradId})` });
+      dot.appendChild(svgEl("animateMotion", { path, dur: `${dur}s`, begin, repeatCount: "indefinite" }));
+      dot.appendChild(svgEl("animate", { attributeName: "opacity", values: "0;1;1;0", keyTimes: "0;0.12;0.7;1", dur: `${dur}s`, begin, repeatCount: "indefinite" }));
+      clean.appendChild(dot);
+    }
+  });
+  return fx;
+}
+
+// UNOnext 连动效果（座标都是原图像素）：effect.device 是 UNOnext 范围、effect.card 是状态卡左上角、
+// effect.printer 是印表机出纸口那一段（x1~x2、y）、effect.unit 是讯号线接到新风机的位置、
+// effect.airflow 是新风机气流（跟点新风机时同一组设定）
+//   印表机冒出微粒 → TVOC／PM2.5 上升、超标转橘 → 讯号线连到新风机 → 新风机换气 → 数值降回、转绿
+function createAqLinkEffect(effect, index) {
+  const { device: d, card: c, printer: pr, unit: u } = effect;
+  const fx = svgEl("g", { class: "fx-aqlink" });
+
+  // 新风机气流（换气那一步才淡入）
+  fx.appendChild(createAirflowEffect(effect.airflow, `aq${index}`));
+
+  // 印表机冒出的微粒烟团，往上飘向 UNOnext
+  const fume = svgEl("g", { class: "aqFume" });
+  [[0, 16, -60], [0.45, 20, -80], [0.9, 14, -40], [1.3, 18, -95], [1.75, 15, -55], [2.15, 19, -75]].forEach(([delay, r, dx], k) => {
+    const cx = pr.x1 + ((pr.x2 - pr.x1) * ((k * 37) % 100)) / 100;
+    const puff = svgEl("circle", { cx, cy: pr.y, r });
+    puff.style.setProperty("--delay", `${delay}s`);
+    puff.style.setProperty("--dx", `${dx}px`);
+    puff.style.transformBox = "fill-box";
+    puff.style.transformOrigin = "center";
+    fume.appendChild(puff);
+  });
+  fx.appendChild(fume);
+
+  // UNOnext 外框（脉动，超标橘、良好绿）、UNOnext → 新风机的连动讯号线、到状态卡的引线
+  const dcx = (d.x1 + d.x2) / 2;
+  fx.appendChild(svgEl("rect", { class: "aqRing", x: d.x1 - 4, y: d.y1 - 4, width: d.x2 - d.x1 + 8, height: d.y2 - d.y1 + 8, rx: 5 }));
+  fx.appendChild(svgEl("path", { class: "aqLink", d: `M${dcx},${d.y1 - 6} Q${dcx - 10},${(d.y1 + u.y) / 2} ${u.x},${u.y}` }));
+  const W = 280, H = 142;
+  fx.appendChild(svgEl("path", { class: "aqLeader", d: `M${d.x1 + 17},${d.y2 + 6} V${c.y + H / 2} H${c.x + W}` }));
+
+  // 状态卡
+  const card = svgEl("g", { transform: `translate(${c.x} ${c.y})` });
+  card.appendChild(svgEl("rect", { class: "aqCardBg", width: W, height: H, rx: 12 }));
+  const [, valueT, statusT, subT] = [
+    ["● UNOnext 空气品质", "aqTitle"], ["", "aqValue"], ["", "aqText"], ["", "aqText dim"]
+  ].map(([txt, cls], i) => {
+    const t = svgEl("text", { class: cls, x: 16, y: 38 + i * 30 });
+    t.textContent = txt;
+    card.appendChild(t);
+    return t;
+  });
+  fx.appendChild(card);
+
+  // TVOC 标准 0.56 ppm、PM2.5 标准 35 μg/m³（室内空气品质标准），超过就转橘
+  let timers = [], tick = null;
+  const render = (tvoc, pm) => {
+    valueT.textContent = `TVOC　${tvoc.toFixed(2)} ppm`;
+    valueT.setAttribute("class", `aqValue ${tvoc >= 0.56 ? "warn" : "good"}`);
+    subT.textContent = `PM2.5　${Math.round(pm)} μg/m³`;
+  };
+  const status = (txt, cls) => {
+    statusT.textContent = txt;
+    statusT.setAttribute("class", `aqText ${cls || ""}`);
+  };
+  // dur 毫秒内 TVOC、PM2.5 从 from 变到 to
+  const count = (from, to, dur, done) => {
+    const start = performance.now();
+    clearInterval(tick);
+    tick = setInterval(() => {
+      const t = Math.min(1, (performance.now() - start) / dur);
+      render(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t);
+      if (t < 1) return;
+      clearInterval(tick);
+      if (done) done();
+    }, 50);
+  };
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const stop = () => {
+    timers.forEach(clearTimeout);
+    timers = [];
+    clearInterval(tick);
+  };
+  const reset = () => {
+    stop();
+    fx.classList.remove("fume", "link", "vent", "warn", "good");
+    render(0.12, 8);
+    status("监测中…");
+  };
+  fx._setOn = (on) => {
+    // 取消选取时只停计时器、画面维持原样跟着淡出，下次选中才从头开始
+    if (!on) return stop();
+    reset();
+    later(600, () => {
+      fx.classList.add("fume");
+      status("影印中，微粒与 TVOC 上升…");
+      count([0.12, 8], [0.68, 42], 2600, () => {
+        fx.classList.add("warn", "link");
+        status("超标 → 自动连动新风机换气", "warn");
+        later(900, () => {
+          fx.classList.add("vent");
+          later(700, () => {
+            fx.classList.remove("fume");
+            status("引进新鲜空气，浓度下降…");
+            count([0.68, 42], [0.10, 9], 3600, () => {
+              fx.classList.remove("warn", "link");
+              fx.classList.add("good");
+              status("空气品质良好 ✓", "good");
+            });
+          });
+        });
+      });
+    });
+  };
+  reset();
+  return fx;
+}
+
+// ============ 通用设备互动（demo）：还没有专属动画的设备共用这一套（座标都是原图像素） ============
+//   ring：设备外框 { x1, y1, x2, y2 }（脉动；状态 warn 转橘、good 转绿）
+//   card：状态卡左上角 { x, y, w（宽，预设 300）, scale（整张卡缩放，预设 1） }；title：卡片标题
+//   rows：数值列 [{ label, from, to, unit, dec（小数位）, at（几毫秒後开始数）, dur（数几毫秒）, end（"warn"/"good" 数完的颜色）, text（固定文字，不数） }]
+//   steps：卡片最下面那行状态 [[毫秒, 文字, "warn"/"good"/""]]；状态也决定外框、卡框的颜色
+//   links：讯号线 [{ x, y, at, label }]：从设备连到其他设备（at 毫秒後出现），终点一圈脉动＋标签
+//   cone：感测器的侦测光锥（跟大厅节能照明同一套） { zone: { cx, cy, rx, ry } }，从 ring 中心往下打到地板
+//   screen：萤幕即时仪表板 { x, y, w, h, title, kpis: [[名称, from, to, 单位, 小数位, then]], bars: [0~1...], line: [0~1...] }
+//           then（可省略）＝ [毫秒, 数值]：时间到再从 to 变成这个数值（例如会议结束人数归零）
+//           没有 card 的话 steps 显示在仪表板最下面一行
+//   people：座位上的人 { at（几毫秒後出现）, leaveAt（几毫秒後离席淡出，可省略）, boxes（AI 侦测四角框＋标签）,
+//           list: [{ x, y（臀部坐在椅面的位置）, s（缩放）, pose: "side"（侧面，面向右）／"back"（背对镜头）, flip（侧面改面向左） }] }
+//   wind：空调出风 { xs: [出风口 x...], y（出风口高度）, at }：天花板往下飘的气流
+//   swapImage：[毫秒, 图片]：时间到把正面图换成这张（例如感测到人之後开灯）
+let demoUid = 0;
+// 坐着的人（臀部在 0,0；从头顶到脚底约 100 单位）：侧面面向右（大腿往前伸、小腿垂下）、背对镜头（只看得到头和上半身）
+// 侧面（单位是公分，原点＝屁股後缘贴椅背、坐在椅面上）：躯干厚约 24 cm、肩高 62 cm、头顶 84 cm，
+// 大腿贴着椅面往前到膝盖（60 cm）、小腿垂到地板（椅面高 46 cm），一只手臂从肩膀垂下、前臂往前；
+// solid：底下先垫一层不透明的深色，人才会挡住後面的椅背，不会看起来穿过椅子
+const SEAT_POSES = {
+  side: { head: [13, -74, 10], box: [-4, -86, 74, 48], solid: true,
+          d: "M2,-58 Q4,-62 12,-62 Q22,-62 23,-55 L24,-30 L22,-14 L54,-14 Q60,-13 60,-6 L58,40 L70,42 Q72,46 68,46 L50,46 L48,2 L4,0 Q0,0 0,-6 L1,-50 Q1,-56 2,-58 Z",
+          arm: "M8,-58 Q16,-60 17,-54 L19,-32 L40,-25 Q43,-23 41,-20 L16,-26 Q12,-27 12,-31 Z" },
+  // back 也垫不透明底（solid），露出来的头和肩膀才不会透出後面的萤幕、桌子
+  back: { head: [0, -58, 9], box: [-25, -72, 25, 4], solid: true,
+          d: "M-14,-45 Q0,-50 14,-45 L19,-38 L21,-12 L16,-11 L15,0 L-15,0 L-16,-11 L-21,-12 L-19,-38 Z" }
+};
+function createDemoEffect(effect) {
+  const uid = ++demoUid;
+  const fx = svgEl("g", { class: "fx-demo" });
+  const text = (x, y, s, attrs) => { const t = svgEl("text", { x, y, ...attrs }); t.textContent = s; return t; };
+  const r = effect.ring;
+  const rcx = (r.x1 + r.x2) / 2, rcy = (r.y1 + r.y2) / 2;
+  const counters = [];   // { el, from, to, unit, dec, at, dur, end, base }
+  const shows = [];      // [毫秒, 元素]：时间到加上 show
+  const hides = [];      // [毫秒, 元素]：时间到拿掉 show（例如会议结束、人离席）
+  let statusEl = null;
+
+  // 感测器侦测光锥：遮罩用十几个宽度不同的半透明光锥叠起来，上面边缘清楚、越往下越模糊
+  if (effect.cone) {
+    const z = effect.cone.zone;
+    const defs = svgEl("defs");
+    const grad = svgEl("linearGradient", { id: `demoCone-${uid}`, gradientUnits: "userSpaceOnUse", x1: 0, y1: rcy, x2: 0, y2: z.cy + z.ry });
+    [[0, 0.38], [0.35, 0.16], [1, 0.02]].forEach(([o, a]) => grad.appendChild(svgEl("stop", { class: "demoStop", offset: o, "stop-opacity": a })));
+    const box = { x: z.cx - z.rx * 1.3, y: rcy - 10, width: z.rx * 2.6, height: z.cy + z.ry * 1.3 - rcy + 10 };
+    const mask = svgEl("mask", { id: `demoConeMask-${uid}`, maskUnits: "userSpaceOnUse", ...box });
+    for (let i = 0; i < 12; i++) {
+      const w = z.rx * (0.55 + 0.6 * i / 11), h = z.ry * w / z.rx;
+      mask.appendChild(svgEl("path", { fill: "#fff", "fill-opacity": 0.16, d: `M${rcx},${rcy} L${z.cx + w},${z.cy} A${w},${h} 0 0 1 ${z.cx - w},${z.cy} Z` }));
+    }
+    const zoneGrad = svgEl("radialGradient", { id: `demoZone-${uid}` });
+    [[0, 0.3], [0.65, 0.16], [1, 0]].forEach(([o, a]) => zoneGrad.appendChild(svgEl("stop", { class: "demoStop", offset: o, "stop-opacity": a })));
+    defs.appendChild(grad);
+    defs.appendChild(mask);
+    defs.appendChild(zoneGrad);
+    fx.appendChild(defs);
+    fx.appendChild(svgEl("rect", { class: "demoCone", fill: `url(#demoCone-${uid})`, mask: `url(#demoConeMask-${uid})`, ...box }));
+    fx.appendChild(svgEl("ellipse", { fill: `url(#demoZone-${uid})`, cx: z.cx, cy: z.cy, rx: z.rx * 1.12, ry: z.ry * 1.12 }));
+    // effect.cone.edge === false：地板上不画侦测范围的虚线框
+    if (effect.cone.edge !== false) fx.appendChild(svgEl("ellipse", { class: "demoZoneEdge", cx: z.cx, cy: z.cy, rx: z.rx, ry: z.ry }));
+  }
+
+  // 空调出风：每个出风口一道往下飘、左右微微摆动的气流
+  if (effect.wind) {
+    const w = effect.wind, g = svgEl("g", { class: "demoWind" });
+    w.xs.forEach((x, i) => {
+      const path = svgEl("path", { d: `M${x},${w.y} q 26,45 0,90 t 0,90 t 0,90` });
+      path.style.animationDelay = `${-i * 0.5}s`;
+      g.appendChild(path);
+    });
+    // holes：正对镜头的圆形出风口 [[x, y, 半径]...]，从洞口一圈圈往外扩散、淡出（风朝镜头吹出来）
+    (w.holes || []).forEach(([hx, hy, hr], i) => {
+      for (let k = 0; k < 3; k++) {
+        const c = svgEl("circle", { class: "demoPuff", cx: hx, cy: hy, r: hr });
+        c.style.animationDelay = `${-(k * 0.6 + i * 0.3)}s`;
+        g.appendChild(c);
+      }
+    });
+    fx.appendChild(g);
+    shows.push([w.at || 0, g]);
+  }
+
+  // 走过去的人（effect.walker）：脚底在 0,0、身高 100 单位；从 from 走到 to（[x, y, 缩放]，越靠近镜头越大），
+  // at 毫秒出发、走 dur 毫秒；detectAt 毫秒走进侦测区
+  const walkers = [];
+  if (effect.walker) {
+    // 人影跟一楼大厅 DALI 传感器的人一模一样（commercial-floor1.html 的 daliPerson）：
+    // 青色半透明剪影＋脚下影子＋四角框＋「人形 9x%」标签，走路时身体微微上下；
+    // 走进侦测区（detectAt）时框和标签转绿、标签变「侦测到人员」
+    const w = effect.walker;
+    const el = svgEl("g", { class: "demoWalker" });
+    const body = svgEl("g");
+    body.appendChild(svgEl("ellipse", { class: "demoWalkShadow", cx: 0, cy: 0, rx: 15, ry: 3 }));
+    body.appendChild(svgEl("circle", { class: "demoWalkBody", cx: 0, cy: -91, r: 8, "vector-effect": "non-scaling-stroke" }));
+    body.appendChild(svgEl("path", {
+      class: "demoWalkBody", "vector-effect": "non-scaling-stroke",
+      d: "M-13,-80 Q0,-84 13,-80 L16,-47 L10,-45 L9,0 L2,0 L1,-40 L-1,-40 L-2,0 L-9,0 L-10,-45 L-16,-47 Z"
+    }));
+    const c = 3.2;
+    body.appendChild(svgEl("path", { class: "demoWalkBox", "vector-effect": "non-scaling-stroke",
+      d: `M-19,${-104 + c} V-104 H${-19 + c} M${19 - c},-104 H19 V${-104 + c} M19,${4 - c} V4 H${19 - c} M${-19 + c},4 H-19 V${4 - c}` }));
+    el.appendChild(body);
+    const tagG = svgEl("g");
+    tagG.appendChild(svgEl("rect", { class: "demoWalkTagBg", width: 76, height: 18, rx: 3 }));
+    const tag = text(6, 9.5, "人形 96%", { class: "demoWalkTag" });
+    tagG.appendChild(tag);
+    el.appendChild(tagG);
+    fx.appendChild(el);
+    walkers.push({ el, body, tagG, tag, w, raf: null });
+  }
+
+  // 座位上的人：剪影用 non-scaling-stroke（放大後线条粗细不变），标签另外画、不跟着放大
+  // occlude（整组共用）／pp.occlude（单一座位）：挡在人前面的东西（靠镜头那侧的扶手、桌面、桌脚）的多边形，
+  // 用遮罩把人身上那一块挖掉，看起来就是坐在椅子里、脚伸到桌子底下，不会穿过椅子和桌子
+  if (effect.people) {
+    const pe = effect.people;
+    pe.list.forEach((pp, n) => {
+      const pose = SEAT_POSES[pp.pose || "side"], s = pp.s || 1;
+      const el = svgEl("g", { class: "demoSeat" });
+      const body = svgEl("g", { transform: `translate(${pp.x} ${pp.y}) scale(${pp.flip ? -s : s} ${s})` });
+      const cut = [...(pe.occlude || []), ...(pp.occlude || [])];
+      if (cut.length) {
+        const mask = svgEl("mask", { id: `demoSeatMask-${uid}-${n}`, maskUnits: "userSpaceOnUse", x: -2000, y: -2000, width: 6000, height: 6000 });
+        mask.appendChild(svgEl("rect", { fill: "#fff", x: -2000, y: -2000, width: 6000, height: 6000 }));
+        cut.forEach((pts) => mask.appendChild(svgEl("polygon", { fill: "#000", points: pts })));
+        fx.appendChild(mask);
+        // 遮罩座标是原图像素，所以套在没有缩放的外层
+        const wrap = svgEl("g", { mask: `url(#demoSeatMask-${uid}-${n})` });
+        wrap.appendChild(body);
+        el.appendChild(wrap);
+      } else {
+        el.appendChild(body);
+      }
+      const [hx, hy, hr] = pose.head;
+      // solid：先画一层不透明的深色底（头、身体、手臂），再叠半透明青色剪影
+      (pose.solid ? ["demoSeatBase", "demoSeatBody"] : ["demoSeatBody"]).forEach((cls) => {
+        body.appendChild(svgEl("circle", { class: cls, cx: hx, cy: hy, r: hr, "vector-effect": "non-scaling-stroke" }));
+        body.appendChild(svgEl("path", { class: cls, d: pose.d, "vector-effect": "non-scaling-stroke" }));
+        if (pose.arm) body.appendChild(svgEl("path", { class: cls, d: pose.arm, "vector-effect": "non-scaling-stroke" }));
+      });
+      if (pe.boxes) {
+        // 四角框：照缩放後的实际范围画（翻面的话左右对调），角的长度固定
+        const [bx1, by1, bx2, by2] = pose.box;
+        const xa = pp.x + (pp.flip ? -bx2 : bx1) * s, xb = pp.x + (pp.flip ? -bx1 : bx2) * s;
+        const ya = pp.y + by1 * s, yb = pp.y + by2 * s, c = 9;
+        el.appendChild(svgEl("path", { class: "demoSeatBox",
+          d: `M${xa},${ya + c} V${ya} H${xa + c} M${xb - c},${ya} H${xb} V${ya + c} M${xb},${yb - c} V${yb} H${xb - c} M${xa + c},${yb} H${xa} V${yb - c}` }));
+        const tg = svgEl("g", { transform: `translate(${xa} ${ya - 25})` });
+        tg.appendChild(svgEl("rect", { class: "demoSeatTagBg", width: 86, height: 21, rx: 3 }));
+        tg.appendChild(text(7, 11, `人形 ${[96, 94, 98, 95][n % 4]}%`, { class: "demoSeatTag" }));
+        el.appendChild(tg);
+      }
+      fx.appendChild(el);
+      // stagger：每个人间隔几毫秒出现（预设 150 一个接一个；0 = 全部同时出现）
+      const gap = pe.stagger != null ? pe.stagger : 150;
+      shows.push([(pe.at || 0) + n * gap, el]);
+      if (pe.leaveAt != null) hides.push([pe.leaveAt + n * gap, el]);
+    });
+  }
+
+  // 萤幕即时仪表板
+  if (effect.screen) {
+    const s = effect.screen, pad = s.h * 0.06, fs = s.h * 0.065;
+    fx.appendChild(svgEl("rect", { class: "demoScrBg", x: s.x, y: s.y, width: s.w, height: s.h, rx: 4 }));
+    fx.appendChild(text(s.x + pad, s.y + pad + fs * 0.9, s.title, { class: "demoScrTitle", "font-size": fs }));
+    fx.appendChild(svgEl("circle", { class: "demoLive", cx: s.x + s.w - pad - fs * 2.6, cy: s.y + pad + fs * 0.55, r: fs * 0.28 }));
+    fx.appendChild(text(s.x + s.w - pad, s.y + pad + fs * 0.9, "LIVE", { class: "demoKpiLabel", "font-size": fs * 0.8, "text-anchor": "end" }));
+    const kpis = s.kpis || [], ky = s.y + pad * 2 + fs, kh = s.h * 0.22;
+    const kw = (s.w - pad * (kpis.length + 1)) / Math.max(1, kpis.length);
+    kpis.forEach(([label, from, to, unit, dec = 0, then], i) => {
+      const x = s.x + pad + i * (kw + pad);
+      fx.appendChild(svgEl("rect", { class: "demoKpiBg", x, y: ky, width: kw, height: kh, rx: 3 }));
+      fx.appendChild(text(x + kh * 0.18, ky + kh * 0.36, label, { class: "demoKpiLabel", "font-size": kh * 0.22 }));
+      const v = text(x + kh * 0.18, ky + kh * 0.8, "", { class: "demoKpiValue", "font-size": kh * 0.34 });
+      fx.appendChild(v);
+      counters.push({ el: v, from, to, unit, dec, then, at: 300 + i * 200, dur: 1800, base: "demoKpiValue" });
+    });
+    // 图表区：左边长条图、右边折线
+    const cy0 = ky + kh + pad, foot = effect.card ? 0 : fs * 1.6;
+    const ch = s.y + s.h - pad - foot - cy0, cw = s.w - pad * 2;
+    const bars = s.bars || [], line = s.line || [];
+    const bw = line.length ? cw * 0.55 : cw;
+    fx.appendChild(svgEl("line", { class: "demoAxis", x1: s.x + pad, y1: cy0 + ch, x2: s.x + pad + cw, y2: cy0 + ch }));
+    bars.forEach((v, i) => {
+      const slot = bw / bars.length, h = ch * v;
+      const bar = svgEl("rect", { class: `demoBar${i === bars.length - 1 ? " alt" : ""}`, x: s.x + pad + i * slot + slot * 0.2, y: cy0 + ch - h, width: slot * 0.6, height: h });
+      bar.style.transitionDelay = `${0.4 + i * 0.08}s`;
+      fx.appendChild(bar);
+    });
+    if (line.length) {
+      const lx0 = s.x + pad + bw + pad, lw = cw - bw - pad;
+      // 用 path（polyline 的 pathLength 有些浏览器不支援，折线就画不出来）
+      const d = line.map((v, i) => `${i ? "L" : "M"}${(lx0 + lw * i / (line.length - 1)).toFixed(1)},${(cy0 + ch - ch * v).toFixed(1)}`).join(" ");
+      fx.appendChild(svgEl("path", { class: "demoLine", d, pathLength: 1 }));
+    }
+    if (!effect.card) {
+      statusEl = text(s.x + pad, s.y + s.h - pad, "", { class: "demoFoot", "font-size": fs * 0.95 });
+      fx.appendChild(statusEl);
+    }
+  }
+
+  // 设备外框
+  fx.appendChild(svgEl("rect", { class: "demoRing", x: r.x1 - 5, y: r.y1 - 5, width: r.x2 - r.x1 + 10, height: r.y2 - r.y1 + 10, rx: 6 }));
+
+  // 讯号线：从设备连到其他设备，终点一圈脉动＋标签
+  (effect.links || []).forEach((l) => {
+    // 线从设备外框上最靠近目标的那一点出发（萤幕的话才不会穿过仪表板）
+    const inX = l.x >= r.x1 && l.x <= r.x2, inY = l.y >= r.y1 && l.y <= r.y2;
+    const sx = inX ? Math.max(r.x1, Math.min(r.x2, l.x)) : (l.x < r.x1 ? r.x1 - 5 : r.x2 + 5);
+    const sy = inX && !inY ? (l.y < r.y1 ? r.y1 - 5 : r.y2 + 5) : Math.max(r.y1, Math.min(r.y2, l.y));
+    const midY = Math.min(sy, l.y) - Math.abs(l.x - sx) * 0.15 - 20;
+    const path = svgEl("path", { class: "demoLink", d: `M${sx},${sy} Q${(sx + l.x) / 2},${midY} ${l.x},${l.y}` });
+    const ring = svgEl("circle", { class: "demoTarget", cx: l.x, cy: l.y, r: l.r || 22 });
+    fx.appendChild(path);
+    fx.appendChild(ring);
+    shows.push([l.at || 0, path], [l.at || 0, ring]);
+    if (l.label) {
+      const w = l.label.length * 15 + 24, tg = svgEl("g", { class: "demoTagG", transform: `translate(${l.x - w / 2} ${l.y - (l.r || 22) - 34})` });
+      tg.appendChild(svgEl("rect", { class: "demoTagBg", width: w, height: 26, rx: 13 }));
+      tg.appendChild(text(w / 2, 13.5, l.label, { class: "demoTag" }));
+      fx.appendChild(tg);
+      shows.push([l.at || 0, tg]);
+    }
+  });
+
+  // 状态卡
+  if (effect.card) {
+    const c = effect.card, W = c.w || 300, rows = effect.rows || [];
+    const H = 46 + rows.length * 30 + (effect.steps ? 34 : 0);
+    // card.anchor："right" ＝ x 是卡片右缘；"center" ＝ x 是卡片上缘中点；没写 ＝ x 是左缘（缩放时固定对齐点，见 frontfit.js）
+    const ax = c.anchor === "right" ? W : c.anchor === "center" ? W / 2 : 0;
+    // card.anchorY："middle" ＝ y 是卡片的垂直中线；没写 ＝ y 是上缘
+    const ay = c.anchorY === "middle" ? H / 2 : 0;
+    const card = svgEl("g", { transform: `translate(${c.x - ax * (c.scale || 1)} ${c.y - ay * (c.scale || 1)}) scale(${c.scale || 1})` });
+    if (c.anchor) { card.setAttribute("data-anchor", c.anchor); card.setAttribute("data-ax", ax); }
+    if (c.anchorY) { card.setAttribute("data-anchor-y", c.anchorY); card.setAttribute("data-ay", ay); }
+    card.appendChild(svgEl("rect", { class: "demoCardBg", width: W, height: H, rx: 12 }));
+    card.appendChild(text(16, 30, effect.title, { class: "demoTitle" }));
+    rows.forEach((row, i) => {
+      const y = 64 + i * 30;
+      card.appendChild(text(16, y, row.label, { class: "demoLabel" }));
+      const v = text(W - 16, y, row.text || "", { class: "demoValue" });
+      card.appendChild(v);
+      if (row.text == null) counters.push({ ...row, el: v, at: row.at || 0, dur: row.dur || 1500, dec: row.dec || 0, base: "demoValue" });
+    });
+    if (effect.steps) {
+      statusEl = text(16, H - 14, "", { class: "demoStatus" });
+      card.appendChild(statusEl);
+    }
+    fx.appendChild(card);
+  }
+
+  // 计时：数值跳动用一个 interval 一起更新
+  let timers = [], tick = null, t0 = 0;
+  const fmt = (c, v) => `${v.toFixed(c.dec || 0)}${c.unit || ""}`;
+  const render = (now) => {
+    let busy = false;
+    counters.forEach((c) => {
+      const t = Math.max(0, Math.min(1, (now - t0 - c.at) / c.dur));
+      if (t < 1) busy = true;
+      const e = 1 - Math.pow(1 - t, 3);
+      let v = c.from + (c.to - c.from) * e;
+      // then：时间到再花 0.8 秒变成第二个数值
+      if (c.then) {
+        const t2 = Math.max(0, Math.min(1, (now - t0 - c.then[0]) / 800));
+        if (t2 < 1) busy = true;
+        if (t2 > 0) v = c.to + (c.then[1] - c.to) * (1 - Math.pow(1 - t2, 3));
+      }
+      c.el.textContent = now - t0 < c.at ? "—" : fmt(c, v);
+      c.el.setAttribute("class", `${c.base}${t >= 1 && c.end ? " " + c.end : ""}`);
+    });
+    return busy;
+  };
+  const setState = (cls) => {
+    fx.classList.remove("warn", "good");
+    if (cls) fx.classList.add(cls);
+  };
+  const stop = () => {
+    timers.forEach(clearTimeout);
+    timers = [];
+    clearInterval(tick);
+    walkers.forEach((wk) => {
+      cancelAnimationFrame(wk.raf);
+      wk.raf = null;
+      wk.el.style.opacity = 0;
+      wk.el.classList.remove("inZone");
+    });
+  };
+  // 走路（跟大厅的人一样等速走）：从 from 走到 to，位置、远近缩放一起内插；出发时淡入、走路时身体微微上下，
+  // 到 detectAt 框和标签转绿；走到终点就站着
+  const startWalkers = () => walkers.forEach((wk) => {
+    const { from: [x0, y0, s0], to: [x1, y1, s1], at = 0, dur, detectAt } = wk.w;
+    const start = performance.now();
+    wk.tag.textContent = "人形 96%";
+    const frame = (now) => {
+      const ms = now - start;
+      const u = Math.max(0, Math.min(1, (ms - at) / dur));
+      const moving = ms >= at && u < 1;
+      wk.el.style.opacity = ms < at ? 0 : Math.min(1, u * 8);
+      const x = x0 + (x1 - x0) * u, sc = s0 + (s1 - s0) * u;
+      const y = (y0 + (y1 - y0) * u) - (moving ? Math.abs(Math.sin(ms / 280)) * 1.2 * sc : 0);
+      wk.body.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sc.toFixed(3)})`);
+      wk.tagG.setAttribute("transform", `translate(${(x - 19 * sc).toFixed(1)} ${(y - 104 * sc - 21).toFixed(1)})`);
+      const inside = ms >= detectAt;
+      if (inside !== wk.el.classList.contains("inZone")) {
+        wk.el.classList.toggle("inZone", inside);
+        wk.tag.textContent = inside ? "侦测到人员" : "人形 96%";
+      }
+      wk.raf = u < 1 ? requestAnimationFrame(frame) : null;
+    };
+    wk.raf = requestAnimationFrame(frame);
+  });
+  fx._setOn = (on) => {
+    stop();
+    // effect.linkedProduct：讯号线送到另一个产品的萤幕上（例如 AI-BOX → iSM 大萤幕），
+    // 动画播放中那台萤幕收起手指、暂时不能点，播完（最後一个步骤後）才出现
+    setLinkedBusy(effect.linkedProduct, on);
+    if (!on) { fx.classList.remove("on"); return; }
+    if (effect.linkedProduct != null) timers.push(setTimeout(() => setLinkedBusy(effect.linkedProduct, false), demoEndMs(effect)));
+    // 从头播：先拿掉 on、重算版面，CSS 动画（长条图、折线）才会重跑
+    fx.classList.remove("on");
+    setState("");
+    shows.forEach(([, el]) => el.classList.remove("show"));
+    if (statusEl) { statusEl.textContent = ""; statusEl.setAttribute("class", statusEl.getAttribute("class").split(" ")[0]); }
+    t0 = performance.now();
+    render(t0);
+    void fx.getBoundingClientRect();
+    fx.classList.add("on");
+    tick = setInterval(() => { if (!render(performance.now())) clearInterval(tick); }, 50);
+    shows.forEach(([ms, el]) => timers.push(setTimeout(() => el.classList.add("show"), ms)));
+    hides.forEach(([ms, el]) => timers.push(setTimeout(() => el.classList.remove("show"), ms)));
+    startWalkers();
+    // 换正面图（例如感测到人之後开灯）；取消选取时计时器清掉，selectScreen／点空白处会把图换回来
+    if (effect.swapImage) timers.push(setTimeout(() => showFrontImage(effect.swapImage[1]), effect.swapImage[0]));
+    (effect.steps || []).forEach(([ms, txt, cls]) => timers.push(setTimeout(() => {
+      statusEl.textContent = txt;
+      statusEl.setAttribute("class", `${statusEl.getAttribute("class").split(" ")[0]}${cls ? " " + cls : ""}`);
+      setState(cls);
+    }, ms)));
+  };
+  return fx;
+}
+
+// 设备动画用到另一个产品的萤幕时（effect.linkedProduct），那台萤幕的可点区域收起手指、暂时不能点（fx-busy）
+function setLinkedBusy(product, busy) {
+  if (product == null) return;
+  frontHotspots.querySelectorAll(".screen-hotspot").forEach((g) => {
+    if (g._screen && g._screen.product === product) g.classList.toggle("fx-busy", busy);
+  });
+}
+
+// demo 动画大约多久播完：最後一个步骤、讯号线、数值跳完的时间，再多留 0.8 秒让最後的状态看得到
+function demoEndMs(effect) {
+  const ends = [0];
+  (effect.steps || []).forEach(([ms]) => ends.push(ms));
+  (effect.links || []).forEach((l) => ends.push(l.at || 0));
+  (effect.rows || []).forEach((r) => ends.push((r.at || 0) + (r.dur || 1500)));
+  return Math.max(...ends) + 800;
+}
+
+// 设备动画（新风机的烟雾、风带、圆点）只在该设备被选中时才跑；没选中时效果是透明的，
+// 但动画还在背景一直算（烟雾又有模糊滤镜），很吃效能，所以等淡出完就把整个 SVG 的动画暂停
+let effectPauseTimer = null;
+function syncEffectAnimations() {
+  clearTimeout(effectPauseTimer);
+  frontHotspots.querySelectorAll(".screen-hotspot").forEach((g) => {
+    if (!g._fx) return;
+    const on = g.classList.contains("selected");
+    if (g._fxOn !== on) {
+      g._fxOn = on;
+      g._fx._setOn(on);
+    }
+  });
+  if (frontHotspots.querySelector(".screen-hotspot.selected .fx-airflow")) {
+    frontHotspots.unpauseAnimations();
+  } else {
+    effectPauseTimer = setTimeout(() => frontHotspots.pauseAnimations(), 700);
+  }
+}
+
+// ============ 多个产品的名称标签 ============
+// 一个设备对应多个产品时（names 是名称阵列），名称标签改成一个产品一行、前面一颗圆点，放在设备旁边：
+// 先放右边（side 可以指定优先放 "right"／"left"），放不下（会超出主画面）就换另一边；
+// 上下以设备为中心，但夹在主画面（这个可点区域所在的那一格）里面，小三角跟着指向设备
+function showListTooltip(g, names, side) {
+  const shape = (g.querySelector(".screenShape") || g).getBoundingClientRect();
+  const box = g.ownerSVGElement ? g.ownerSVGElement.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const area = { left: Math.max(0, box.left), top: Math.max(0, box.top),
+                 right: Math.min(innerWidth, box.right), bottom: Math.min(innerHeight, box.bottom) };
+  screenTooltip.replaceChildren(...names.map((n) => {
+    const row = document.createElement("div");
+    row.className = "tipRow";
+    const dot = document.createElement("span");
+    dot.className = "tipDot";
+    row.append(dot, n);
+    return row;
+  }));
+  screenTooltip.classList.add("list");
+  screenTooltip.style.transform = "none";
+  // 先移到左上角再量大小，免得被画面右缘挤窄
+  screenTooltip.style.left = "0px";
+  screenTooltip.style.top = "0px";
+  const w = screenTooltip.offsetWidth, h = screenTooltip.offsetHeight;
+  const GAP = 14, M = 10;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const fits = (s) => (s === "right" ? shape.right + GAP + w <= area.right - M : shape.left - GAP - w >= area.left + M);
+  let s = side || "right";
+  if (!fits(s) && fits(s === "right" ? "left" : "right")) s = s === "right" ? "left" : "right";
+  const x = clamp(s === "right" ? shape.right + GAP : shape.left - GAP - w, area.left + M, area.right - M - w);
+  const cy = clamp(shape.top + shape.height / 2, area.top + M, area.bottom - M);
+  const y = clamp(cy - h / 2, area.top + M, area.bottom - M - h);
+  screenTooltip.style.left = x + "px";
+  screenTooltip.style.top = y + "px";
+  screenTooltip.style.setProperty("--arrow-y", clamp(cy - y, 12, h - 12) + "px");
+  screenTooltip.classList.toggle("toRight", s === "right");
+  screenTooltip.classList.toggle("toLeft", s === "left");
+  screenTooltip.classList.add("visible");
+}
+
+function showScreenTooltip(g, text) {
+  screenTooltip.classList.remove("list", "toRight", "toLeft");
+  screenTooltip.style.transform = "";
+  if (Array.isArray(text)) return showListTooltip(g, text);
+  // 用可点区域本身的外框定位（整组 g 的外框会把新风机那一大片动画范围也算进去，提示会跑掉）
+  const rect = (g.querySelector(".screenShape") || g).getBoundingClientRect();
+  screenTooltip.textContent = text;
+  screenTooltip.style.left = rect.left + rect.width / 2 + "px";
+  screenTooltip.style.top = rect.top - 8 + "px";
+  keepTooltipInside(g, rect);
+  screenTooltip.classList.add("visible");
+}
+
+// 一般名称标签（设备上方或下方）也不能跑出主画面：设备有一部分在画面外的话，标签对准看得到的那段中间；
+// 还是超出主画面（这个可点区域所在的那一格）边缘的话，就往内推
+function keepTooltipInside(g, rect) {
+  const box = g.ownerSVGElement ? g.ownerSVGElement.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const area = { left: Math.max(0, box.left), top: Math.max(0, box.top),
+                 right: Math.min(innerWidth, box.right), bottom: Math.min(innerHeight, box.bottom) };
+  const M = 10;
+  if (rect && (rect.left < area.left || rect.right > area.right)) {
+    screenTooltip.style.left = (Math.max(rect.left, area.left) + Math.min(rect.right, area.right)) / 2 + "px";
+  }
+  const r = screenTooltip.getBoundingClientRect();
+  const dx = r.left < area.left + M ? area.left + M - r.left : r.right > area.right - M ? area.right - M - r.right : 0;
+  const dy = r.top < area.top + M ? area.top + M - r.top : r.bottom > area.bottom - M ? area.bottom - M - r.bottom : 0;
+  if (dx) screenTooltip.style.left = parseFloat(screenTooltip.style.left) + dx + "px";
+  if (dy) screenTooltip.style.top = parseFloat(screenTooltip.style.top) + dy + "px";
+}
+function hideScreenTooltip() {
+  screenTooltip.classList.remove("visible");
+}
+
+// 正在切换萤幕画面时存着这个 promise，离开正面特写时会先等它跑完
+let swapPromise = null;
+// 正面图「应该」要显示的图：切换中又点了别的，只更新这个目标，等目前这次换完再接着换到最新的，
+// 不会漏掉点击、也不会停在跟选取状态对不上的图（例如亮灯停住但其实已经取消选取）
+let frontTargetImage = null;
+
+function showFrontImage(image) {
+  frontTargetImage = image;
+  if (swapPromise) return;
+  swapPromise = (async () => {
+    while (frontTargetImage && frontView.getAttribute("src") !== frontTargetImage) {
+      await swapFrontImage(frontTargetImage);
+    }
+  })()
+    .catch((e) => console.error("切换画面失败：", e))
+    .finally(() => { swapPromise = null; });
+}
+
+// 右侧说明栏凸显产品：可以传一个编号或一组编号阵列（同性质产品一起亮），null = 全部恢复正常；
+// 并把凸显的这一整组产品卷到看得到的位置
+function setActiveProduct(index) {
+  const indices = index == null ? [] : [].concat(index);
+  const blocks = detailProducts.querySelectorAll(".productBlock");
+  detailProducts.classList.toggle("has-active", indices.length > 0);
+  blocks.forEach((block, i) => block.classList.toggle("active", indices.includes(i)));
+  const activeBlocks = indices.map((i) => blocks[i]).filter(Boolean);
+  if (activeBlocks.length) scrollPanelToShow(activeBlocks);
+}
+
+// 卷动说明栏，让一组产品从第一个到最後一个全部露出来；
+// 整组比可视范围还高的话，就以第一个贴齐上缘为准
+function scrollPanelToShow(blocks) {
+  const GAP = 16;
+  const pr = infoPanel.getBoundingClientRect();
+  // 直式分割时上半部被正面图盖住，可视范围要扣掉被盖住的那段
+  const sr = frontStage.getBoundingClientRect();
+  const covered = pageEl.classList.contains("split-mode") && sr.right >= pr.right - 1
+    ? Math.max(0, sr.bottom - pr.top) : 0;
+  const viewTop = infoPanel.scrollTop + covered;
+  const viewH = infoPanel.clientHeight - covered;
+
+  const top = Math.min(...blocks.map((b) => b.getBoundingClientRect().top)) - pr.top + infoPanel.scrollTop;
+  const bottom = Math.max(...blocks.map((b) => b.getBoundingClientRect().bottom)) - pr.top + infoPanel.scrollTop;
+
+  let target = null;
+  if (bottom - top + GAP * 2 > viewH || top - GAP < viewTop) {
+    target = top - GAP - covered;
+  } else if (bottom + GAP > viewTop + viewH) {
+    target = bottom + GAP - viewH - covered;
+  }
+  if (target != null) infoPanel.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+}
+
+function selectScreen(g, screen) {
+  if (!pageEl.classList.contains("front-ready")) return;
+  // 只有目前选中的这个区域手指消失，其他区域（包含之前选过的）手指照样显示
+  Array.from(frontHotspots.children).forEach((el) => el.classList.toggle("selected", el === g));
+  frontHotspots.querySelectorAll(".screen-hotspot").forEach((el) => el.classList.toggle("lit", el === g));
+  // 画面换成哪个平台，右侧说明栏就同步凸显那个产品
+  setActiveProduct(screen.product);
+  syncEffectAnimations();
+  // 有 image 的可点区域换成那张图；没有 image 的回到方案的基本正面图
+  // （大部分方案从头到尾都是基本图，等於不换；智慧照明点完灯再点别的设备，就会从亮灯回到暗灯）
+  // 切换中也可以点，画面会在目前这次换完後接着换到最後点的那张
+  showFrontImage(screen.image || productData[frontProductId].frontImage);
+}
+
+async function swapFrontImage(image) {
+  // 新图叠在目前的图上面淡入，完成後换掉底下的图再拿掉这层
+  const swap = document.createElement("img");
+  swap.className = "frontSwap";
+  // 跟底下的正面图用同样的尺寸和位置（layoutFrontStage 算的），叠上去才会完全对齐
+  ["width", "height", "left", "top"].forEach((k) => { swap.style[k] = frontView.style[k]; });
+  swap.src = image;
+  try {
+    await decodeImg(swap);
+    frontView.after(swap);
+    await animDone(swap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease" }));
+    frontView.src = image;
+    await decodeImg(frontView);
+  } finally {
+    swap.remove();
+  }
+}
+
+// 正面图档案较大，页面载入後先在背景预载，点图标、切萤幕时才不会卡在等图
+// 正面图除了下载，也先在背景解码（decode() 不占主执行绪），点图标时就不用等解码
+// 背景影片先载到可以顺播，才开始在背景预载正面图：
+// 图片一次全部下载会跟背景影片抢频宽，线上版影片就会一直缓冲、一顿一顿。最多等 8 秒。
+function afterBgVideoReady(fn) {
+  let done = false;
+  const run = () => { if (!done) { done = true; fn(); } };
+  const v = document.getElementById("bgVideo");
+  if (!v || v.readyState >= 4) return run();
+  v.addEventListener("canplaythrough", run, { once: true });
+  setTimeout(run, 8000);
+}
+afterBgVideoReady(() => {
+Object.values(productData).forEach((p) => {
+  if (p.frontImage) {
+    const img = new Image();
+    img.src = p.frontImage;
+    img.decode().catch(() => {});
+  }
+  (p.screens || []).forEach((s) => {
+    if (s.image) new Image().src = s.image;
+    // 互动中途才换的图（effect.swapImage，例如会议结束关灯、感测到人开灯）也先预载
+    if (s.effect && s.effect.swapImage) new Image().src = s.effect.swapImage[1];
+  });
+});
+});
+
+// 点说明框以外的地方（背景照片、图标以外的空白处）也会关闭说明框，
+// 但点在场景图标上不算「外面」，因为图标本身的 click 已经会处理切换/开关
+// 分割模式时点正面图的空白处（不是可点区域）：右侧产品全部恢复，不凸显任何一个。
+// 正面图容器本身不吃滑鼠事件，点击会落到底下的说明栏，所以用点击座标判断是不是在左半边的图上
+document.addEventListener("click", (event) => {
+  if (!pageEl.classList.contains("front-ready")) return;
+  if (event.target.closest(".screen-hotspot, button, a")) return;
+  const r = frontStage.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) return;
+  setActiveProduct(null);
+  // 取消选取：所有手指都回来、设备动画停掉
+  Array.from(frontHotspots.children).forEach((el) => el.classList.remove("selected"));
+  syncEffectAnimations();
+  const p = productData[frontProductId];
+  if (p.emptyClickResets) {
+    // 智慧照明：点空白处＝什麽都没选，亮框全部拿掉、画面回到基本图（暗灯）
+    // （就算亮灯还在切换中，换完也会接着回到暗灯）
+    Array.from(frontHotspots.children).forEach((el) => el.classList.remove("lit"));
+    showFrontImage(p.frontImage);
+    return;
+  }
+  // 会议室、主管办公室这种不换画面的可点区域，亮框也一起拿掉；
+  // 中央监控的亮框代表「目前画面是哪台」，保留
+  (p.screens || []).forEach((screen, i) => {
+    if (!screen.image) frontHotspots.children[i].classList.remove("lit");
+  });
+});
+
+document.addEventListener("click", (event) => {
+  if (!infoPanel.classList.contains("open")) return;
+  // 分割模式的说明栏是固定开着的，只能用「返回办公室」离开
+  if (pageEl.classList.contains("split-mode")) return;
+  if (infoPanel.contains(event.target)) return;
+  if (event.target.closest(".scene-icon, .screen-hotspot")) return;
+  closeProductDetail();
+});
+
+// 返回大楼的按钮跟特写画面的「返回」按钮在同一个位置：离开特写的动画要 1 秒多，
+// 这期间多按的那一下等动画结束就会点到这颗，直接跳回大楼（从大楼刚进来时多按一下也一样）；
+// 所以特写中、刚离开特写（frontCooldownUntil 之後再多 0.4 秒）、刚进页面 1 秒内都不接受，换页也只换一次
+let leavingPage = false;
+document.getElementById("backBtn").addEventListener("click", () => {
+  if (leavingPage || frontBusy || frontActive || performance.now() < Math.max(frontCooldownUntil + 400, 1000)) return;
+  leavingPage = true;
+  transitionOverlay.classList.add("active");
+  setTimeout(() => {
+    window.location.href = "datacenter.html";
+  }, 550);
+});
+// 用浏览器「上一页」回到这页时，浏览器可能直接还原离开前的画面（黑幕还盖着、已经在换页），这里重设回可以操作
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  leavingPage = false;
+  transitionOverlay.classList.remove("active");
+});
+// 重新整理後回到原本开着的方案（例如编辑网页时 Live Server 会自动重新整理）：开方案时网址後面加上 #方案代号，
+// 进页面时网址有代号就直接开那个方案；从大楼页点进来的网址没有代号，照常停在楼层画面
+const startSolution = decodeURIComponent(location.hash.slice(1));
+if (productData[startSolution] && (productData[startSolution].frontImage || productData[startSolution].splitView)) {
+  setTimeout(() => enterFrontView(startSolution), 800);
+}
+
+// ============ 联络我们（浮动按钮 + 弹窗，所有页面共用） ============
+const contactBtn = document.getElementById("contactBtn");
+const contactOverlay = document.getElementById("contactOverlay");
+const contactCloseBtn = document.getElementById("contactCloseBtn");
+const contactForm = document.getElementById("contactForm");
+const contactSuccessMsg = document.getElementById("contactSuccessMsg");
+
+function openContact() {
+  contactOverlay.classList.add("open");
+}
+function closeContact() {
+  contactOverlay.classList.remove("open");
+}
+
+contactBtn.addEventListener("click", openContact);
+contactCloseBtn.addEventListener("click", closeContact);
+contactOverlay.addEventListener("click", (event) => {
+  if (event.target === contactOverlay) closeContact();
+});
+
+contactForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  // 目前纯前端展示，还没接後端／Email 服务，先显示感谢讯息
+  contactForm.hidden = true;
+  contactSuccessMsg.hidden = false;
+  setTimeout(() => {
+    closeContact();
+    contactForm.reset();
+    contactForm.hidden = false;
+    contactSuccessMsg.hidden = true;
+  }, 2000);
+});
+</script>
+
+</body>
+</html>

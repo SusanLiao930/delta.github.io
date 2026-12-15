@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<script>
+  // 一定要放在 <head> 最前面、在画面开始画任何东西之前就同步执行：
+  // 不管网址有没有带 #city，一律直接在 <html> 上加 class，
+  // 让下面的 CSS 从第一格画面开始就是「分区按钮画面」，封面完全不会被画出来一次。
+  // 用 :target 或等 body 底部的 <script> 都会慢一步，画面还是会先闪过封面。
+  document.documentElement.classList.add("skip-cover");
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BABG World｜城市总览</title>
+<style>
+  :root {
+    --accent: #7fe6ff;
+    --accent-strong: #4fd1ff;
+    --glass-bg: rgba(255, 255, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    background: #0a0f18;
+  }
+
+  #page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  #cityVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #0d1826;
+    z-index: 0;
+  }
+
+  /* 常驻的浅色渐层，让分区文字按钮在动态影片上维持可读性 */
+  #legibility {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(180deg, rgba(6,12,24,0.35) 0%, rgba(6,12,24,0.05) 30%, rgba(4,8,16,0.45) 100%);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ============ 封面层：黑底 + 标题 + Enter，点击後淡出消失（不换页）============ */
+  #coverLayer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    transition: opacity 0.9s ease;
+  }
+  #coverLayer.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #coverTint {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(4,8,16,0.35) 0%, rgba(4,8,16,0.15) 45%, rgba(2,5,10,0.55) 100%);
+  }
+
+  #titleBlock {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #f2f7ff;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.55);
+  }
+  #titleBlock .welcome {
+    font-size: clamp(16px, 4vmin, 32px);
+    font-weight: 300;
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+  }
+  #titleBlock .brand {
+    font-size: clamp(32px, 10vmin, 84px);
+    font-weight: 800;
+    letter-spacing: 2px;
+  }
+
+  #brandTag {
+    position: absolute;
+    left: clamp(16px, 3vmin, 32px);
+    bottom: clamp(14px, 2.8vmin, 28px);
+    color: rgba(255,255,255,0.75);
+    font-size: clamp(11px, 2vmin, 15px);
+    letter-spacing: 2px;
+  }
+
+  #enterBtn {
+    position: absolute;
+    top: 63%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: clamp(11px, 2.8vmin, 18px) clamp(32px, 8vmin, 60px);
+    font-size: clamp(14px, 3vmin, 21px);
+    letter-spacing: 3px;
+    color: #fff;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.2);
+    cursor: pointer;
+    transition: background 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+  }
+  #enterBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+    box-shadow: 0 8px 40px rgba(79,209,255,0.35), inset 0 1px 0 rgba(255,255,255,0.3);
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  #enterBtn:active {
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+
+  /* ============ 城市分区层：icon 按钮＋发光线条，Enter 之後才浮现 ============ */
+  #zoneLayer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  .zone-btn {
+    position: absolute;
+    transform: translate(-50%, -50%) translateY(14px);
+    padding: clamp(5px, 1.3vmin, 10px) clamp(10px, 2.6vmin, 20px);
+    white-space: nowrap;
+    color: #eaf2ff;
+    font-size: clamp(10px, 2vmin, 16px);
+    letter-spacing: 1px;
+    background: rgba(8, 16, 30, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease,
+      opacity 0.6s ease, transform 0.6s ease;
+  }
+  .zone-btn.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, -50%) translateY(0);
+  }
+  .zone-btn:hover {
+    background: rgba(79, 209, 255, 0.85);
+    border-color: #fff;
+    color: #06131f;
+    box-shadow: 0 0 22px rgba(79, 209, 255, 0.75);
+    transform: translate(-50%, -50%) translateY(0) scale(1.08);
+  }
+
+  /* ============ 左下角永续数据看板：晶莹剔透液态玻璃 ============
+     跟雾面玻璃的差异：底色几乎全透明、靠高饱和度模糊让底下颜色鲜明透出，
+     一个锐利集中的高光点（不是大片柔雾）、边框只在角落亮、其余几乎隐形，
+     整体看起来像一块真的玻璃在反光，而不是一片白雾 */
+  #statsBoard {
+    position: fixed;
+    left: clamp(14px, 3vmin, 28px);
+    bottom: clamp(14px, 3vmin, 28px);
+    z-index: 3;
+    width: min(clamp(200px, 42vmin, 360px), 92vw);
+    box-sizing: border-box;
+    padding: clamp(8px, 1.8vmin, 13px) clamp(12px, 2.6vmin, 19px);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0.004) 55%, rgba(255, 255, 255, 0.014) 100%);
+    border-radius: 20px;
+    backdrop-filter: blur(18px) saturate(110%) brightness(1.06);
+    -webkit-backdrop-filter: blur(18px) saturate(110%) brightness(1.06);
+    box-shadow:
+      0 10px 36px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+    color: #eaf2ff;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  #statsBoard.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  #statsBoard::before {
+    content: "";
+    position: absolute;
+    top: -14%;
+    left: -8%;
+    width: 46%;
+    height: 40%;
+    background: radial-gradient(circle at 38% 38%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.18) 42%, rgba(255, 255, 255, 0) 72%);
+    filter: blur(1.5px);
+    pointer-events: none;
+  }
+  #statsBoard::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.04) 20%, rgba(255, 255, 255, 0.04) 68%, rgba(255, 255, 255, 0.4) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  #statsBoard > * {
+    position: relative;
+    z-index: 1;
+  }
+  .statsGroup + .statsGroup {
+    margin-top: clamp(6px, 1.3vmin, 9px);
+    padding-top: clamp(6px, 1.3vmin, 9px);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .statsContext {
+    margin: 0 0 5px;
+    font-size: clamp(9px, 1.6vmin, 12px);
+    line-height: 1.4;
+    text-align: left;
+    font-weight: 600;
+    color: #eaf2ff;
+  }
+  .statsRow {
+    display: flex;
+    gap: clamp(7px, 1.7vmin, 13px);
+  }
+  .statTile {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+  .statValue {
+    font-size: clamp(15px, 2.5vmin, 21px);
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+  .statValue--hero {
+    font-size: clamp(24px, 3.8vmin, 34px);
+  }
+  .statValue--big {
+    font-size: clamp(22px, 3.4vmin, 30px);
+  }
+  .statsRow--hero {
+    justify-content: flex-start;
+  }
+  .statTopLabel {
+    font-size: clamp(8.5px, 1.4vmin, 11px);
+    color: rgba(234, 242, 255, 0.75);
+    margin-bottom: 1px;
+  }
+  .statValue .statUnit {
+    margin-left: 3px;
+    font-size: clamp(9px, 1.5vmin, 11.5px);
+    font-weight: 500;
+    color: rgba(234, 242, 255, 0.75);
+  }
+  .statLabel {
+    margin-top: 2px;
+    font-size: clamp(8.5px, 1.5vmin, 11.5px);
+    color: rgba(234, 242, 255, 0.8);
+  }
+
+  /* 节电量/度电 放在 520亿 两侧 */
+  .statTile--heroRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: clamp(6px, 1.4vmin, 10px);
+  }
+  .statSideLabel {
+    font-size: clamp(8.5px, 1.4vmin, 11px);
+    color: rgba(234, 242, 255, 0.75);
+  }
+
+  /* 36/2 放大并靠左，右侧叠放「栋」「绿色资料中心」 */
+  .statTile--sideNum {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: clamp(6px, 1.3vmin, 10px);
+    text-align: left;
+  }
+  .statSideStack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .statSideStack .statUnit {
+    font-size: clamp(9px, 1.5vmin, 11.5px);
+    font-weight: 500;
+    color: rgba(234, 242, 255, 0.75);
+  }
+  .statSideStack .statLabel {
+    margin-top: 1px;
+  }
+
+  /* 节电/减碳 放在 4,543 / 23,330 左边 */
+  .statNumGrid {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: flex-start;
+    align-items: center;
+    column-gap: clamp(4px, 1vmin, 7px);
+    row-gap: 2px;
+  }
+  .statNumGrid .statTopLabel--side {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+  .statNumGrid .statValue {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: center;
+  }
+  .statNumGrid .statLabel {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: center;
+    margin-top: 0;
+  }
+
+  /* ============ 进入分区页面时的过场动画（换页用）============ */
+  #transitionOverlay {
+    position: fixed;
+    inset: 0;
+    background: #0a0f18;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    z-index: 10;
+  }
+  #transitionOverlay.active {
+    opacity: 1;
+  }
+
+  /* ============ 一律跳过封面，一开始就是分区按钮画面（见 <head> 开头的同步 script）============ */
+  html.skip-cover #coverLayer {
+    opacity: 0;
+    pointer-events: none;
+  }
+  html.skip-cover .zone-btn {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, -50%) translateY(0);
+    transition-delay: 0s;
+  }
+  html.skip-cover #lines {
+    opacity: 1;
+  }
+
+  /* ============ 联络我们：固定在右下角的浮动按钮，所有页面共用 ============ */
+  #contactBtn {
+    position: fixed;
+    bottom: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 26px);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: clamp(5px, 1vmin, 8px);
+    padding: clamp(7px, 1.8vmin, 14px) clamp(11px, 3vmin, 22px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  #contactBtn svg {
+    width: clamp(13px, 2.2vmin, 21px);
+    height: clamp(13px, 2.2vmin, 21px);
+    flex-shrink: 0;
+  }
+  #contactBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+    box-shadow: 0 0 18px rgba(79, 209, 255, 0.35);
+  }
+
+  #contactOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(4, 8, 16, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #contactOverlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #contactModal {
+    width: min(420px, 90vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: clamp(20px, 4.5vmin, 36px) clamp(16px, 4vmin, 32px);
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    color: #eaf2ff;
+    position: relative;
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+  }
+  #contactOverlay.open #contactModal {
+    transform: scale(1);
+  }
+  #contactModal h2 {
+    margin: 0 0 18px;
+    font-size: clamp(15px, 3vmin, 24px);
+    letter-spacing: 0.5px;
+  }
+  #contactCloseBtn {
+    position: absolute;
+    top: clamp(12px, 2.4vmin, 20px);
+    right: clamp(12px, 2.4vmin, 20px);
+    width: clamp(24px, 4.8vmin, 36px);
+    height: clamp(24px, 4.8vmin, 36px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    font-size: clamp(11px, 2vmin, 16px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #contactCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+  #contactInfo {
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #contactInfo p {
+    margin: 0;
+    font-size: clamp(11px, 2vmin, 15px);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #contactInfo strong {
+    color: rgba(234, 242, 255, 0.6);
+    font-weight: 500;
+  }
+  #contactForm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #contactForm label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: rgba(234, 242, 255, 0.7);
+  }
+  #contactForm input,
+  #contactForm textarea {
+    font: inherit;
+    padding: clamp(7px, 1.5vmin, 12px) clamp(9px, 1.8vmin, 14px);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #eaf2ff;
+    resize: vertical;
+  }
+  #contactForm input:focus,
+  #contactForm textarea:focus {
+    outline: none;
+    border-color: rgba(127, 230, 255, 0.7);
+  }
+  #contactForm button[type="submit"] {
+    margin-top: 4px;
+    padding: clamp(9px, 1.8vmin, 14px);
+    font-size: clamp(11px, 2vmin, 15px);
+    color: #06131f;
+    background: #4fd1ff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.25s ease;
+  }
+  #contactForm button[type="submit"]:hover {
+    background: #7fe6ff;
+  }
+  #contactSuccessMsg {
+    margin: 14px 0 0;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: #7fe6ff;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="page">
+  <video id="cityVideo" autoplay loop muted playsinline>
+    <!-- 2026-12-11 换成新动画：原档 AI Video/首頁/CITY-new-改.mp4（4K、6 秒、有音轨），
+         降成 2560x1440、拿掉音轨；webm 优先、mp4 给 Safari 备援。旧影片 BigCityNew-20260824-2 保留在 video/ 没删 -->
+    <source src="video/CityNew-20261211.webm" type="video/webm">
+    <source src="video/CityNew-20261211.mp4" type="video/mp4">
+  </video>
+  <div id="legibility"></div>
+
+  <div id="zoneLayer">
+    <div id="zones"></div>
+  </div>
+
+  <div id="statsBoard">
+    <div class="statsGroup">
+      <p class="statsContext">2010–2024年 台达累计协助全球省下</p>
+      <div class="statsRow statsRow--hero">
+        <div class="statTile statTile--heroRow">
+          <span class="statSideLabel">节电量</span>
+          <div class="statValue statValue--hero">520<span class="statUnit">亿</span></div>
+          <span class="statSideLabel">度电</span>
+        </div>
+      </div>
+    </div>
+    <div class="statsGroup">
+      <p class="statsContext">从2006–2026年台达自建及捐建建筑物</p>
+      <div class="statsRow">
+        <div class="statTile statTile--sideNum">
+          <div class="statValue statValue--big">36</div>
+          <div class="statSideStack">
+            <div class="statUnit">栋</div>
+            <div class="statLabel">绿色资料中心</div>
+          </div>
+        </div>
+        <div class="statTile statTile--sideNum">
+          <div class="statValue statValue--big">2</div>
+          <div class="statSideStack">
+            <div class="statUnit">栋</div>
+            <div class="statLabel">绿色资料中心</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statsGroup">
+      <p class="statsContext">2024年，经认证的台达21栋厂办及5栋捐建绿建筑</p>
+      <div class="statsRow">
+        <div class="statTile">
+          <div class="statNumGrid">
+            <span class="statTopLabel statTopLabel--side">节电</span>
+            <div class="statValue">4,543</div>
+            <div class="statLabel">度电</div>
+          </div>
+        </div>
+        <div class="statTile">
+          <div class="statNumGrid">
+            <span class="statTopLabel statTopLabel--side">减碳</span>
+            <div class="statValue">23,330</div>
+            <div class="statLabel">公吨二氧化碳当量</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="coverLayer">
+    <div id="coverTint"></div>
+    <div id="titleBlock">
+      <div class="welcome">Welcome to</div>
+      <div class="brand">BABG World</div>
+    </div>
+    <button id="enterBtn">Enter</button>
+    <div id="brandTag">Delta</div>
+  </div>
+</div>
+
+<div id="transitionOverlay" class="active"></div>
+
+<button id="contactBtn" title="联络我们">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+  <span>联络我们</span>
+</button>
+
+<div id="contactOverlay">
+  <div id="contactModal">
+    <button id="contactCloseBtn" aria-label="关闭">✕</button>
+    <h2>联络我们</h2>
+    <div id="contactInfo">
+      <p><strong>电话</strong><span></span></p>
+      <p><strong>Email</strong><span></span></p>
+      <p><strong>地址</strong><span></span></p>
+    </div>
+    <form id="contactForm">
+      <label>姓名
+        <input type="text" name="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <label>电话
+        <input type="tel" name="phone">
+      </label>
+      <label>讯息内容
+        <textarea name="message" rows="4" required></textarea>
+      </label>
+      <button type="submit">送出</button>
+    </form>
+    <p id="contactSuccessMsg" hidden>感谢您的讯息，我们会尽快与您联系！</p>
+  </div>
+</div>
+
+<script>
+  // 7 个分区设定：top / left -> 文字按钮的百分比座标（饭店已并入「商业综合体与星级酒店」）
+  const zoneData = [
+    { id: "tech",           label: "工业厂办",             top: 28, left: 16 },
+    { id: "commercial",     label: "高端商办与政务公建",   top: 18, left: 54 },
+    { id: "healthcare",     label: "健康医疗与生物实验",   top: 17, left: 35 },
+    { id: "infrastructure", label: "数据中心",             top: 37, left: 82 },
+    { id: "retail",         label: "商业综合体与星级酒店", top: 50, left: 28 },
+    { id: "transportation", label: "交通枢纽",             top: 64, left: 70 },
+    { id: "culture",        label: "文体公建",             top: 44, left: 54 }
+  ];
+
+  const zoneContainer = document.getElementById("zones");
+  const cityVideo = document.getElementById("cityVideo");
+
+  zoneData.forEach((zone, i) => {
+    const el = document.createElement("div");
+    el.className = "zone-btn";
+    // 实际 top/left 由 layoutLines() 依影片裁切状况换算成 px 後设定
+    // 只让「浮现」用到的 opacity/transform 有出场延迟，
+    // background/border-color/box-shadow/color（hover 变色用的）维持 0 延迟，
+    // 顺序要对应 CSS 里 .zone-btn 的 transition 属性清单，不然 hover 会跟着变慢
+    const delay = (i * 70) + "ms";
+    el.style.transitionDelay = `0s, 0s, 0s, 0s, ${delay}, ${delay}`;
+    el.textContent = zone.label;
+    el.addEventListener("click", () => handleZoneClick(zone));
+    zoneContainer.appendChild(el);
+    zone.btnEl = el;
+  });
+
+  // 城市空拍影片用 object-fit: cover 铺满画面，随视窗长宽比不同会裁切左右或上下；
+  // 这里自己算一次「cover」会怎麽缩放/裁切，让分区按钮不管视窗怎麽缩放都能
+  // 准确对齐影片里实际的建筑物位置
+  function getCoverGeometry() {
+    const cw = window.innerWidth;
+    const ch = window.innerHeight;
+    const iw = cityVideo.videoWidth || 1920; // 中继资料还没到时先当 16:9（所有背景影片都是 16:9）
+    const ih = cityVideo.videoHeight || 1080;
+    if (!iw || !ih) {
+      return { offsetX: 0, offsetY: 0, dispW: cw, dispH: ch };
+    }
+    const scale = Math.max(cw / iw, ch / ih);
+    const dispW = iw * scale;
+    const dispH = ih * scale;
+    return { offsetX: (cw - dispW) / 2, offsetY: (ch - dispH) / 2, dispW, dispH };
+  }
+
+  function layoutLines() {
+    const geo = getCoverGeometry();
+
+    zoneData.forEach((zone) => {
+      const x1 = geo.offsetX + (zone.left / 100) * geo.dispW;
+      const y1 = geo.offsetY + (zone.top / 100) * geo.dispH;
+
+      zone.btnEl.style.left = x1 + "px";
+      zone.btnEl.style.top = y1 + "px";
+    });
+  }
+  layoutLines();
+  // 影片中继资料（videoWidth/videoHeight）载入前先退回容器比例，
+  // loadedmetadata 之後再算一次精确位置
+  if (cityVideo.readyState >= 1) {
+    layoutLines();
+  } else {
+    cityVideo.addEventListener("loadedmetadata", layoutLines);
+  }
+  window.addEventListener("resize", layoutLines);
+
+  // ============ 封面 ↔ 城市分区：纯淡出/淡入切换，不换页 ============
+  const coverLayer = document.getElementById("coverLayer");
+
+  function revealZones() {
+    zoneData.forEach((zone) => zone.btnEl.classList.add("visible"));
+    document.getElementById("statsBoard").classList.add("visible");
+  }
+
+  document.getElementById("enterBtn").addEventListener("click", () => {
+    coverLayer.classList.add("hidden");
+    revealZones();
+  });
+
+  // 一律跳过封面，直接显示分区画面（见 <head> 开头的同步 script）
+  coverLayer.classList.add("hidden");
+  revealZones();
+
+  // ============ 城市分区 → 各分区页面：保留换页过场（不同页面/背景）============
+  // 目前「文化娱乐」「医疗与长照机构」有做好对应页面，其余分区先预留，之後补页面再加进这里
+  const zonePages = {
+    culture: "culture.html",
+    healthcare: "hospital.html",
+    commercial: "commercial.html",
+    infrastructure: "datacenter.html",
+    tech: "industrial.html"
+  };
+
+  const transitionOverlay = document.getElementById("transitionOverlay");
+
+  // 黑幕要等城市空拍影片真的准备好能流畅播放才淡出，不然影片还在缓冲、
+  // 黑幕就先撤掉的话，画面会卡顿一下（先黑一下或跳格）才追上进度。
+  // 保险起见最多等 300ms，避免影片一直载不完、画面卡死在黑幕上出不来。
+  let pageRevealed = false;
+
+  function revealPage() {
+    if (pageRevealed) return;
+    pageRevealed = true;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        transitionOverlay.classList.remove("active");
+      });
+    });
+  }
+
+  if (cityVideo.readyState >= 3) {
+    revealPage();
+  } else {
+    cityVideo.addEventListener("canplay", revealPage, { once: true });
+  }
+  setTimeout(revealPage, 300);
+
+  function goTo(url) {
+    transitionOverlay.classList.add("active");
+    setTimeout(() => {
+      window.location.href = url;
+    }, 550);
+  }
+
+  // 用浏览器「上一页」回到这页时，浏览器会直接还原离开前的画面（黑幕还盖着），这里把黑幕拿掉，不然会一直黑屏
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) transitionOverlay.classList.remove("active");
+  });
+
+  function handleZoneClick(zone) {
+    const target = zonePages[zone.id];
+    if (target) {
+      goTo(target);
+    } else {
+      console.log("clicked zone:", zone.id, zone.label);
+    }
+  }
+
+  // ============ 联络我们（浮动按钮 + 弹窗，所有页面共用） ============
+  const contactBtn = document.getElementById("contactBtn");
+  const contactOverlay = document.getElementById("contactOverlay");
+  const contactCloseBtn = document.getElementById("contactCloseBtn");
+  const contactForm = document.getElementById("contactForm");
+  const contactSuccessMsg = document.getElementById("contactSuccessMsg");
+
+  function openContact() {
+    contactOverlay.classList.add("open");
+  }
+  function closeContact() {
+    contactOverlay.classList.remove("open");
+  }
+
+  contactBtn.addEventListener("click", openContact);
+  contactCloseBtn.addEventListener("click", closeContact);
+  contactOverlay.addEventListener("click", (event) => {
+    if (event.target === contactOverlay) closeContact();
+  });
+
+  contactForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    // 目前纯前端展示，还没接後端／Email 服务，先显示感谢讯息
+    contactForm.hidden = true;
+    contactSuccessMsg.hidden = false;
+    setTimeout(() => {
+      closeContact();
+      contactForm.reset();
+      contactForm.hidden = false;
+      contactSuccessMsg.hidden = true;
+    }, 2000);
+  });
+</script>
+<!-- 展场自动导览（轮播）：要放在页面自己的程式後面 -->
+<script src="tour.js"></script>
+
+</body>
+</html>

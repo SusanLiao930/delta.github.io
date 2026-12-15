@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BABG World｜高端商办与政务公建</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #05070c; font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; }
+
+  #page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  #bgVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #05070c;
+    z-index: 0;
+  }
+
+  #backBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    left: clamp(10px, 3vmin, 26px);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: clamp(6px, 1.6vmin, 12px) clamp(12px, 3.2vmin, 24px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #backBtn .backArrow {
+    line-height: 1;
+  }
+  #backBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+
+  /* 一楼入口热点：跟城市总览页（cover.html）同一套「发光线条 + 锚点 + 文字按钮」 */
+  #hotspotLines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  #hotspotLines.visible {
+    opacity: 1;
+  }
+  .hotspot-line {
+    stroke: #4fd1ff;
+    filter: url(#hotspotGlow);
+    animation: linePulse 2.4s ease-in-out infinite;
+  }
+  .hotspot-anchor {
+    fill: #4fd1ff;
+    filter: url(#hotspotGlow);
+    animation: linePulse 2.4s ease-in-out infinite;
+  }
+  @keyframes linePulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+
+  .hotspot-btn {
+    position: absolute;
+    z-index: 4;
+    transform: translate(-50%, -50%);
+    padding: clamp(7px, 1.8vmin, 14px) clamp(14px, 3.2vmin, 26px);
+    white-space: nowrap;
+    color: #eaf2ff;
+    font-size: clamp(11px, 2.4vmin, 19px);
+    letter-spacing: 1px;
+    background: rgba(8, 16, 30, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease,
+      opacity 0.6s ease;
+  }
+  .hotspot-btn.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hotspot-btn:hover {
+    background: rgba(79, 209, 255, 0.85);
+    border-color: #fff;
+    color: #06131f;
+    box-shadow: 0 0 22px rgba(79, 209, 255, 0.75);
+  }
+
+  /* 右侧说明面板：预设收在画面外（translateX 100%），
+     开启时滑进来，靠 transform 做动画不影响底下影片播放效能 */
+  #infoPanel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: min(540px, 92vw);
+    box-sizing: border-box;
+    padding: clamp(50px, 13vmin, 96px) clamp(12px, 3.2vmin, 28px) 26px;
+    background: rgba(8, 13, 24, 0.55);
+    backdrop-filter: blur(16px);
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    color: #eaf2ff;
+    overflow-y: auto;
+    z-index: 5;
+    transform: translateX(100%);
+    transition: transform 0.5s ease;
+  }
+  #infoPanel.open {
+    transform: translateX(0);
+  }
+  #infoPanel h2 {
+    margin: 0;
+    font-size: clamp(14px, 2.6vmin, 22px);
+    letter-spacing: 0.5px;
+    color: #7fe6ff;
+  }
+  .panelTitleRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 12px;
+  }
+  .archDiagramBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: clamp(4px, 1vmin, 6px) clamp(9px, 1.8vmin, 13px);
+    font-size: clamp(10px, 1.6vmin, 12.5px);
+    color: #eaf2ff;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  .archDiagramBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+  .archDiagramBtn svg {
+    width: clamp(12px, 2vmin, 15px);
+    height: clamp(12px, 2vmin, 15px);
+    flex-shrink: 0;
+  }
+  #infoPanel h3 {
+    margin: 26px 0 12px;
+    font-size: clamp(11px, 1.9vmin, 16px);
+    color: rgba(234, 242, 255, 0.7);
+    letter-spacing: 0.5px;
+  }
+  #infoPanel .lead {
+    margin: 0;
+    font-size: clamp(11px, 2vmin, 15px);
+    line-height: 1.8;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #infoPanel .caseList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #infoPanel .caseList a,
+  #infoPanel .caseList span {
+    display: block;
+    padding: clamp(8px, 1.8vmin, 14px) clamp(10px, 2vmin, 16px);
+    font-size: clamp(10.5px, 1.9vmin, 14.5px);
+    line-height: 1.6;
+    color: #eaf2ff;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #infoPanel .caseList a:hover {
+    background: rgba(79, 209, 255, 0.14);
+    border-color: rgba(127, 230, 255, 0.5);
+  }
+  #infoPanel .caseList a::after {
+    content: " ↗";
+    opacity: 0.6;
+  }
+  .categoryIntro {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .categoryIntro video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .categoryIntro .mediaPlaceholder {
+    font-size: clamp(10px, 1.8vmin, 13.5px);
+    color: rgba(234, 242, 255, 0.5);
+    text-align: center;
+    padding: 0 20px;
+  }
+  #infoCloseBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 24px);
+    width: clamp(24px, 5.2vmin, 40px);
+    height: clamp(24px, 5.2vmin, 40px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    font-size: clamp(11px, 2vmin, 17px);
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #infoCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+
+  /* 说明框收起来之後，靠这颗右上角的图示按钮重新叫出来 */
+  #infoToggleBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 26px);
+    z-index: 4;
+    width: clamp(30px, 6.4vmin, 48px);
+    height: clamp(30px, 6.4vmin, 48px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #eaf2ff;
+    font-size: clamp(12px, 2.2vmin, 18px);
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 0.3s ease, transform 0.3s ease, background 0.25s ease, border-color 0.25s ease;
+  }
+  #infoToggleBtn.visible {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+  #infoToggleBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+
+  /* ============ 架构图：点标题旁的按钮弹出大图看板 ============ */
+  #archDiagramOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 21;
+    background: rgba(4, 8, 16, 0.75);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #archDiagramOverlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #archDiagramModal {
+    position: relative;
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+  }
+  #archDiagramOverlay.open #archDiagramModal {
+    transform: scale(1);
+  }
+  #archDiagramImage {
+    display: block;
+    max-width: 92vw;
+    max-height: 88vh;
+    width: auto;
+    height: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0a0f18;
+  }
+  #archDiagramCloseBtn {
+    position: absolute;
+    top: -14px;
+    right: -14px;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(20, 26, 38, 0.95);
+    color: #eaf2ff;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #archDiagramCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.25);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+
+  /* 换页用一层纯色 overlay 淡入盖住画面就好 */
+  #transitionOverlay {
+    position: fixed;
+    inset: 0;
+    background: #05070c;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    z-index: 10;
+  }
+  #transitionOverlay.active {
+    opacity: 1;
+  }
+
+  /* ============ 联络我们：固定在右下角的浮动按钮，所有页面共用 ============ */
+  #contactBtn {
+    position: fixed;
+    bottom: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 26px);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: clamp(5px, 1vmin, 8px);
+    padding: clamp(7px, 1.8vmin, 14px) clamp(11px, 3vmin, 22px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  #contactBtn svg {
+    width: clamp(13px, 2.2vmin, 21px);
+    height: clamp(13px, 2.2vmin, 21px);
+    flex-shrink: 0;
+  }
+  #contactBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+    box-shadow: 0 0 18px rgba(79, 209, 255, 0.35);
+  }
+
+  #contactOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(4, 8, 16, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #contactOverlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #contactModal {
+    width: min(420px, 90vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: clamp(20px, 4.5vmin, 36px) clamp(16px, 4vmin, 32px);
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    color: #eaf2ff;
+    position: relative;
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+  }
+  #contactOverlay.open #contactModal {
+    transform: scale(1);
+  }
+  #contactModal h2 {
+    margin: 0 0 18px;
+    font-size: clamp(15px, 3vmin, 24px);
+    letter-spacing: 0.5px;
+  }
+  #contactCloseBtn {
+    position: absolute;
+    top: clamp(12px, 2.4vmin, 20px);
+    right: clamp(12px, 2.4vmin, 20px);
+    width: clamp(24px, 4.8vmin, 36px);
+    height: clamp(24px, 4.8vmin, 36px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    font-size: clamp(11px, 2vmin, 16px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #contactCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+  #contactInfo {
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #contactInfo p {
+    margin: 0;
+    font-size: clamp(11px, 2vmin, 15px);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #contactInfo strong {
+    color: rgba(234, 242, 255, 0.6);
+    font-weight: 500;
+  }
+  #contactForm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #contactForm label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: rgba(234, 242, 255, 0.7);
+  }
+  #contactForm input,
+  #contactForm textarea {
+    font: inherit;
+    padding: clamp(7px, 1.5vmin, 12px) clamp(9px, 1.8vmin, 14px);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #eaf2ff;
+    resize: vertical;
+  }
+  #contactForm input:focus,
+  #contactForm textarea:focus {
+    outline: none;
+    border-color: rgba(127, 230, 255, 0.7);
+  }
+  #contactForm button[type="submit"] {
+    margin-top: 4px;
+    padding: clamp(9px, 1.8vmin, 14px);
+    font-size: clamp(11px, 2vmin, 15px);
+    color: #06131f;
+    background: #4fd1ff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.25s ease;
+  }
+  #contactForm button[type="submit"]:hover {
+    background: #7fe6ff;
+  }
+  #contactSuccessMsg {
+    margin: 14px 0 0;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: #7fe6ff;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="page">
+  <video id="bgVideo" autoplay loop muted playsinline>
+    <!-- 2026-12-02 换成新动画：原档 AI Video/商業中心/建築物/高端商業中心.mp4（4K、有音轨），
+         降成 2560x1440、拿掉音轨；webm 优先、mp4 给 Safari 备援。旧影片 商業建築New4K-20260820-1 保留在 video/ 没删 -->
+    <source src="video/高端商業中心-20261202.webm" type="video/webm">
+    <source src="video/高端商業中心-20261202.mp4" type="video/mp4">
+  </video>
+  <button id="backBtn"><span class="backArrow">←</span>返回城市总览</button>
+
+  <svg id="hotspotLines">
+    <defs>
+      <filter id="hotspotGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="0" height="0">
+        <feGaussianBlur stdDeviation="3" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+  </svg>
+  <div id="hotspotButtons"></div>
+
+  <aside id="infoPanel">
+    <button id="infoCloseBtn" aria-label="关闭说明">✕</button>
+    <div class="panelTitleRow">
+      <h2>高端商办与政务公建</h2>
+      <button id="archDiagramBtn" class="archDiagramBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="5" rx="1" />
+          <rect x="14" y="3" width="7" height="5" rx="1" />
+          <rect x="8.5" y="16" width="7" height="5" rx="1" />
+          <path d="M6.5 8v3a2 2 0 0 0 2 2h1.5" />
+          <path d="M17.5 8v3a2 2 0 0 1-2 2h-1.5" />
+          <path d="M12 13v3" />
+        </svg>
+        <span>架构图</span>
+      </button>
+    </div>
+    <p class="lead">
+      楼宇自动化系统将高端商办与政务公建内的暖通空调、智能照明、环境感知、室内空气品质监测及各类机电设施整合至统一楼宇管理平台。系统依据室内负荷变化、人员占用状态与实时环境参数动态调控设备运行，联动能源管理系统，实现分区精细化管控，在保障空间舒适、环境健康的同时优化能耗，支撑场所安全稳定、低碳高效运维。
+    </p>
+    <h3>成功案例</h3>
+    <ul class="caseList">
+      <li><a href="https://gamma.app/docs/Cooler-Master-i8cq0w9zty5qlwe?mode=doc" target="_blank" rel="noopener noreferrer">Cooler Master 台湾总部</a></li>
+    </ul>
+  </aside>
+
+  <button id="infoToggleBtn" title="显示场景说明">i</button>
+</div>
+
+<div id="transitionOverlay" class="active"></div>
+
+<div id="archDiagramOverlay">
+  <div id="archDiagramModal">
+    <button id="archDiagramCloseBtn" aria-label="关闭">✕</button>
+    <img id="archDiagramImage" src="picture/enhanced-2560x1440/架構圖.webp.svg" alt="高端商办与政务公建架构图">
+  </div>
+</div>
+
+<button id="contactBtn" title="联络我们">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+  <span>联络我们</span>
+</button>
+
+<div id="contactOverlay">
+  <div id="contactModal">
+    <button id="contactCloseBtn" aria-label="关闭">✕</button>
+    <h2>联络我们</h2>
+    <div id="contactInfo">
+      <p><strong>电话</strong><span></span></p>
+      <p><strong>Email</strong><span></span></p>
+      <p><strong>地址</strong><span></span></p>
+    </div>
+    <form id="contactForm">
+      <label>姓名
+        <input type="text" name="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <label>电话
+        <input type="tel" name="phone">
+      </label>
+      <label>讯息内容
+        <textarea name="message" rows="4" required></textarea>
+      </label>
+      <button type="submit">送出</button>
+    </form>
+    <p id="contactSuccessMsg" hidden>感谢您的讯息，我们会尽快与您联系！</p>
+  </div>
+</div>
+
+<script>
+const transitionOverlay = document.getElementById("transitionOverlay");
+
+// 黑幕要等背景影片真的准备好能流畅播放才淡出，不然影片还在缓冲、
+// 黑幕就先撤掉的话，画面会卡顿一下（先黑一下或跳格）才追上进度。
+// 保险起见最多等 300ms，避免影片一直载不完、画面卡死在黑幕上出不来。
+let pageRevealed = false;
+function revealPage() {
+  if (pageRevealed) return;
+  pageRevealed = true;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      transitionOverlay.classList.remove("active");
+    });
+  });
+}
+const bgVideoEl = document.getElementById("bgVideo");
+if (bgVideoEl.readyState >= 3) {
+  revealPage();
+} else {
+  bgVideoEl.addEventListener("canplay", revealPage, { once: true });
+}
+setTimeout(revealPage, 300);
+
+// ============ 大楼楼层热点：每个楼层一组「发光线条 + 锚点 + 文字按钮」，
+// 跟城市总览页同一套视觉语言。target 是 null 的表示还没有对应页面，
+// 先让按钮显示出来，点击时只印 console.log，之後有页面再补上 ============
+// 文字按钮左右交错排列（不要全部挤在同一侧）：floor4/floor2 在右边、
+// floor3/floor1 在左边，地下停车场维持原本位置不变
+const hotspots = [
+  // panelTop/panelLeft：右侧说明栏打开时改用的位置（放在大厅按钮下面，左右跟办公室按钮对齐）
+  { id: "parking", label: "地下冷源机房", anchorTop: 89, anchorLeft: 51, top: 83, left: 52, panelTop: 68, panelLeft: 32, target: "commercial-parking.html" },
+  { id: "floor1",  label: "大厅",             anchorTop: 60, anchorLeft: 47, top: 57, left: 31, target: "commercial-floor1.html" },
+  { id: "floor2",  label: "多功能会议室",anchorTop: 49, anchorLeft: 48, top: 46, left: 64, target: "commercial-floor2.html" },
+  { id: "floor3",  label: "办公室",            anchorTop: 32, anchorLeft: 48, top: 29, left: 32, target: "commercial-floor3.html" },
+  { id: "floor4",  label: "屋顶",              anchorTop: 19, anchorLeft: 49, top: 16, left: 64, target: "commercial-roof.html" }
+];
+
+const hotspotSvg = document.getElementById("hotspotLines");
+const hotspotButtons = document.getElementById("hotspotButtons");
+const hotspotGlowFilter = document.getElementById("hotspotGlow");
+const bgVideo = document.getElementById("bgVideo");
+const svgNS = "http://www.w3.org/2000/svg";
+
+hotspots.forEach((h) => {
+  const btn = document.createElement("button");
+  btn.className = "hotspot-btn";
+  btn.textContent = h.label;
+  btn.addEventListener("click", () => {
+    if (h.target) {
+      goTo(h.target);
+    } else {
+      console.log("热点尚未接上页面：", h.id, h.label);
+    }
+  });
+  hotspotButtons.appendChild(btn);
+  h.btnEl = btn;
+
+  const line = document.createElementNS(svgNS, "line");
+  line.setAttribute("class", "hotspot-line");
+  hotspotSvg.appendChild(line);
+  h.lineEl = line;
+
+  const anchor = document.createElementNS(svgNS, "circle");
+  anchor.setAttribute("class", "hotspot-anchor");
+  anchor.setAttribute("r", 4);
+  hotspotSvg.appendChild(anchor);
+  h.anchorEl = anchor;
+});
+
+// 背景照片用 object-fit: cover 铺满画面，随视窗长宽比不同会裁切左右或上下；
+// 这里自己算一次「cover」会怎麽缩放/裁切，让热点按钮不管视窗怎麽缩放
+// 都能准确对齐照片里实际的楼层位置
+function getCoverGeometry() {
+  const cw = window.innerWidth;
+  const ch = window.innerHeight;
+  const iw = bgVideo.videoWidth || 1920; // 中继资料还没到时先当 16:9（所有背景影片都是 16:9）
+  const ih = bgVideo.videoHeight || 1080;
+  if (!iw || !ih) {
+    return { offsetX: 0, offsetY: 0, dispW: cw, dispH: ch };
+  }
+  const scale = Math.max(cw / iw, ch / ih);
+  const dispW = iw * scale;
+  const dispH = ih * scale;
+  return { offsetX: (cw - dispW) / 2, offsetY: (ch - dispH) / 2, dispW, dispH };
+}
+
+const hotspotGlowBlur = hotspotGlowFilter.querySelector("feGaussianBlur");
+function clampNum(min, val, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function layoutHotspots() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  hotspotSvg.setAttribute("width", w);
+  hotspotSvg.setAttribute("height", h);
+  hotspotSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+  hotspotGlowFilter.setAttribute("x", -50);
+  hotspotGlowFilter.setAttribute("y", -50);
+  hotspotGlowFilter.setAttribute("width", w + 100);
+  hotspotGlowFilter.setAttribute("height", h + 100);
+
+  // 线条粗细／锚点大小／发光模糊跟着视窗较短边（vmin）等比例缩放，
+  // 整个场景才会像等比例缩放图
+  const vmin = Math.min(w, h) / 100;
+  const strokeWidth = clampNum(1.2, vmin * 0.35, 3.2);
+  const anchorR = clampNum(2.5, vmin * 0.7, 7);
+  const blur = clampNum(1.5, vmin * 0.55, 4.5);
+  hotspotGlowBlur.setAttribute("stdDeviation", blur);
+
+  const geo = getCoverGeometry();
+  // 右侧说明栏打开时，它左缘以右都被盖住（笔电萤幕放大 125%、150% 时画面比较窄，说明栏占得比较多）
+  const panelEl = document.getElementById("infoPanel");
+  const panelOpen = panelEl.classList.contains("open");
+  const panelLeft = panelOpen ? w - panelEl.offsetWidth : w;
+
+  hotspots.forEach((spot) => {
+    // 说明栏打开时，有 panelTop/panelLeft 的按钮改用那组位置
+    const useAlt = panelOpen && spot.panelTop != null;
+    let x1 = geo.offsetX + ((useAlt ? spot.panelLeft : spot.left) / 100) * geo.dispW;
+    const y1 = geo.offsetY + ((useAlt ? spot.panelTop : spot.top) / 100) * geo.dispH;
+    const x2 = geo.offsetX + (spot.anchorLeft / 100) * geo.dispW;
+    const y2 = geo.offsetY + (spot.anchorTop / 100) * geo.dispH;
+    // 放在楼层右边的文字按钮会被说明栏盖到的话，改放到楼层左边（左右对称，线一样连到楼层）
+    if (x1 > x2 && x1 + spot.btnEl.offsetWidth / 2 > panelLeft - 12) x1 = x2 - (x1 - x2);
+    spot.lineEl.setAttribute("x1", x1);
+    spot.lineEl.setAttribute("y1", y1);
+    spot.lineEl.setAttribute("x2", x2);
+    spot.lineEl.setAttribute("y2", y2);
+    spot.lineEl.setAttribute("stroke-width", strokeWidth);
+    spot.anchorEl.setAttribute("cx", x2);
+    spot.anchorEl.setAttribute("cy", y2);
+    spot.anchorEl.setAttribute("r", anchorR);
+
+    spot.btnEl.style.left = x1 + "px";
+    spot.btnEl.style.top = y1 + "px";
+  });
+}
+layoutHotspots();
+// 影片中继资料（videoWidth/videoHeight）载入前先退回容器比例，
+// loadedmetadata 之後再算一次精确位置
+if (bgVideo.readyState >= 1) {
+  layoutHotspots();
+} else {
+  bgVideo.addEventListener("loadedmetadata", layoutHotspots);
+}
+window.addEventListener("resize", layoutHotspots);
+
+// 热点稍微延迟浮现，避免跟黑幕淡出动画抢戏
+setTimeout(() => {
+  hotspotSvg.classList.add("visible");
+  hotspots.forEach((spot) => spot.btnEl.classList.add("visible"));
+}, 700);
+
+// 从楼层页按「返回」回到这页时，返回按钮在同一个位置，多按的那一下会接着点到这页的返回、
+// 一路跳回城市总览；所以刚进页面 1 秒内不接受换页，换页也只换一次
+let leavingPage = false;
+function goTo(url) {
+  if (leavingPage || performance.now() < 1000) return;
+  leavingPage = true;
+  transitionOverlay.classList.add("active");
+  setTimeout(() => {
+    window.location.href = url;
+  }, 550);
+}
+
+document.getElementById("backBtn").addEventListener("click", () => goTo("cover.html#city"));
+// 用浏览器「上一页」回到这页时，浏览器可能直接还原离开前的画面（黑幕还盖着、已经在换页），这里重设回可以操作
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  leavingPage = false;
+  transitionOverlay.classList.remove("active");
+});
+
+// ============ 右侧说明面板：每次进来这页（不管是从城市总览进来，
+// 还是从楼层页按返回回来）都会自动弹出来 ============
+const infoPanel = document.getElementById("infoPanel");
+const infoToggleBtn = document.getElementById("infoToggleBtn");
+const infoCloseBtn = document.getElementById("infoCloseBtn");
+
+// 说明栏开关时重新排楼层按钮：会被说明栏盖到的按钮换到楼层左边、说明栏收起来再换回右边
+function openInfoPanel() {
+  infoPanel.classList.add("open");
+  infoToggleBtn.classList.remove("visible");
+  layoutHotspots();
+}
+function closeInfoPanel() {
+  infoPanel.classList.remove("open");
+  infoToggleBtn.classList.add("visible");
+  layoutHotspots();
+}
+
+infoToggleBtn.addEventListener("click", () => {
+  infoPanel.classList.contains("open") ? closeInfoPanel() : openInfoPanel();
+});
+infoCloseBtn.addEventListener("click", closeInfoPanel);
+
+// 点说明框以外的地方（不管是第一次还是之後）都会自动收合，
+// 之後仍可靠右上角的圆形按钮重新叫出来
+window.addEventListener("pointerdown", (event) => {
+  if (!infoPanel.classList.contains("open")) return;
+  if (infoPanel.contains(event.target)) return;
+  if (event.target.closest("#infoToggleBtn")) return;
+  // 点的是楼层按钮：不收说明栏，不然按下去的瞬间按钮就换回右边、放开时点不到，要点第二次才进得去
+  if (event.target.closest(".hotspot-btn")) return;
+  closeInfoPanel();
+});
+
+// 等黑幕淡出、场景露出来之後，说明框才滑进来，感觉比较自然
+setTimeout(openInfoPanel, 700);
+
+// ============ 架构图：点标题旁的按钮弹出大图看板 ============
+const archDiagramBtn = document.getElementById("archDiagramBtn");
+const archDiagramOverlay = document.getElementById("archDiagramOverlay");
+const archDiagramCloseBtn = document.getElementById("archDiagramCloseBtn");
+
+archDiagramBtn.addEventListener("click", () => {
+  archDiagramOverlay.classList.add("open");
+});
+archDiagramCloseBtn.addEventListener("click", () => {
+  archDiagramOverlay.classList.remove("open");
+});
+archDiagramOverlay.addEventListener("click", (event) => {
+  if (event.target === archDiagramOverlay) archDiagramOverlay.classList.remove("open");
+});
+
+// ============ 联络我们（浮动按钮 + 弹窗，所有页面共用） ============
+const contactBtn = document.getElementById("contactBtn");
+const contactOverlay = document.getElementById("contactOverlay");
+const contactCloseBtn = document.getElementById("contactCloseBtn");
+const contactForm = document.getElementById("contactForm");
+const contactSuccessMsg = document.getElementById("contactSuccessMsg");
+
+function openContact() {
+  contactOverlay.classList.add("open");
+}
+function closeContact() {
+  contactOverlay.classList.remove("open");
+}
+
+contactBtn.addEventListener("click", openContact);
+contactCloseBtn.addEventListener("click", closeContact);
+contactOverlay.addEventListener("click", (event) => {
+  if (event.target === contactOverlay) closeContact();
+});
+
+contactForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  // 目前纯前端展示，还没接後端／Email 服务，先显示感谢讯息
+  contactForm.hidden = true;
+  contactSuccessMsg.hidden = false;
+  setTimeout(() => {
+    closeContact();
+    contactForm.reset();
+    contactForm.hidden = false;
+    contactSuccessMsg.hidden = true;
+  }, 2000);
+});
+</script>
+<!-- 展场自动导览（轮播）：要放在页面自己的程式後面 -->
+<script src="tour.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BABG World｜文化娱乐</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    background: #0a0f18;
+  }
+
+  #sceneVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #0d1826;
+    z-index: 0;
+  }
+
+  /* 叠在影片上方的渐层，让文字/按钮在动态画面上还能维持可读性 */
+  #scene {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(180deg, rgba(6,12,24,0.3) 0%, rgba(6,12,24,0.05) 30%, rgba(4,8,16,0.4) 100%);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ============ 分区文字按钮（与城市总览页一致的风格） ============ */
+  .zone-btn {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: clamp(5px, 1.3vmin, 10px) clamp(10px, 2.6vmin, 20px);
+    white-space: nowrap;
+    color: #eaf2ff;
+    font-size: clamp(10px, 2vmin, 16px);
+    letter-spacing: 1px;
+    background: rgba(8, 16, 30, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    z-index: 3;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, color 0.25s ease;
+  }
+  .zone-btn:hover {
+    background: rgba(79, 209, 255, 0.85);
+    border-color: #fff;
+    color: #06131f;
+    box-shadow: 0 0 22px rgba(79, 209, 255, 0.75);
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+
+  #backBtn {
+    position: absolute;
+    top: clamp(10px, 3vmin, 26px);
+    left: clamp(10px, 3vmin, 26px);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: clamp(6px, 1.6vmin, 12px) clamp(12px, 3.2vmin, 24px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #backBtn .backArrow {
+    line-height: 1;
+  }
+  #backBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+
+  #lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .zone-line {
+    stroke: #4fd1ff;
+    filter: url(#lineGlow);
+    animation: linePulse 2.4s ease-in-out infinite;
+  }
+  .zone-anchor {
+    fill: #4fd1ff;
+    filter: url(#lineGlow);
+    animation: linePulse 2.4s ease-in-out infinite;
+  }
+  @keyframes linePulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+
+  #page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ============ 过场动画 ============ */
+  /* 换页用一层纯色 overlay 淡入盖住画面就好，不要去 scale/fade 整个 #page —
+     #page 里面有影片/WebGL 在持续播放，硬把它们拿去做 transform 动画，
+     跟底下画面同时抢着算图，动画会卡顿。纯 opacity 的小 overlay 便宜很多。 */
+  #transitionOverlay {
+    position: fixed;
+    inset: 0;
+    background: #0a0f18;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    z-index: 10;
+  }
+  #transitionOverlay.active {
+    opacity: 1;
+  }
+
+  /* ============ 联络我们：固定在右下角的浮动按钮，所有页面共用 ============ */
+  #contactBtn {
+    position: fixed;
+    bottom: clamp(10px, 3vmin, 26px);
+    right: clamp(10px, 3vmin, 26px);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: clamp(5px, 1vmin, 8px);
+    padding: clamp(7px, 1.8vmin, 14px) clamp(11px, 3vmin, 22px);
+    color: #eaf2ff;
+    font-size: clamp(10px, 1.8vmin, 17px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  #contactBtn svg {
+    width: clamp(13px, 2.2vmin, 21px);
+    height: clamp(13px, 2.2vmin, 21px);
+    flex-shrink: 0;
+  }
+  #contactBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+    box-shadow: 0 0 18px rgba(79, 209, 255, 0.35);
+  }
+
+  #contactOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(4, 8, 16, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #contactOverlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #contactModal {
+    width: min(420px, 90vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: clamp(20px, 4.5vmin, 36px) clamp(16px, 4vmin, 32px);
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    color: #eaf2ff;
+    position: relative;
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+  }
+  #contactOverlay.open #contactModal {
+    transform: scale(1);
+  }
+  #contactModal h2 {
+    margin: 0 0 18px;
+    font-size: clamp(15px, 3vmin, 24px);
+    letter-spacing: 0.5px;
+  }
+  #contactCloseBtn {
+    position: absolute;
+    top: clamp(12px, 2.4vmin, 20px);
+    right: clamp(12px, 2.4vmin, 20px);
+    width: clamp(24px, 4.8vmin, 36px);
+    height: clamp(24px, 4.8vmin, 36px);
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    font-size: clamp(11px, 2vmin, 16px);
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #contactCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+  #contactInfo {
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #contactInfo p {
+    margin: 0;
+    font-size: clamp(11px, 2vmin, 15px);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #contactInfo strong {
+    color: rgba(234, 242, 255, 0.6);
+    font-weight: 500;
+  }
+  #contactForm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #contactForm label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: rgba(234, 242, 255, 0.7);
+  }
+  #contactForm input,
+  #contactForm textarea {
+    font: inherit;
+    padding: clamp(7px, 1.5vmin, 12px) clamp(9px, 1.8vmin, 14px);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #eaf2ff;
+    resize: vertical;
+  }
+  #contactForm input:focus,
+  #contactForm textarea:focus {
+    outline: none;
+    border-color: rgba(127, 230, 255, 0.7);
+  }
+  #contactForm button[type="submit"] {
+    margin-top: 4px;
+    padding: clamp(9px, 1.8vmin, 14px);
+    font-size: clamp(11px, 2vmin, 15px);
+    color: #06131f;
+    background: #4fd1ff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.25s ease;
+  }
+  #contactForm button[type="submit"]:hover {
+    background: #7fe6ff;
+  }
+  #contactSuccessMsg {
+    margin: 14px 0 0;
+    font-size: clamp(10.5px, 1.9vmin, 14px);
+    color: #7fe6ff;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="page">
+  <video id="sceneVideo" autoplay loop muted playsinline>
+    <source src="video/建築物剖面動畫_20260711-1.webm" type="video/webm">
+    <source src="video/建築物剖面動畫_20260711-1.mp4" type="video/mp4">
+  </video>
+  <div id="scene"></div>
+  <button id="backBtn"><span class="backArrow">←</span>返回城市总览</button>
+
+  <svg id="lines">
+    <defs>
+      <filter id="lineGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="0" height="0">
+        <feGaussianBlur stdDeviation="3" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+  </svg>
+
+  <div id="zones"></div>
+</div>
+
+<div id="transitionOverlay" class="active"></div>
+
+<button id="contactBtn" title="联络我们">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+  <span>联络我们</span>
+</button>
+
+<div id="contactOverlay">
+  <div id="contactModal">
+    <button id="contactCloseBtn" aria-label="关闭">✕</button>
+    <h2>联络我们</h2>
+    <div id="contactInfo">
+      <p><strong>电话</strong><span></span></p>
+      <p><strong>Email</strong><span></span></p>
+      <p><strong>地址</strong><span></span></p>
+    </div>
+    <form id="contactForm">
+      <label>姓名
+        <input type="text" name="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <label>电话
+        <input type="tel" name="phone">
+      </label>
+      <label>讯息内容
+        <textarea name="message" rows="4" required></textarea>
+      </label>
+      <button type="submit">送出</button>
+    </form>
+    <p id="contactSuccessMsg" hidden>感谢您的讯息，我们会尽快与您联系！</p>
+  </div>
+</div>
+
+<script>
+  // 文化娱乐分区里的两个场馆：
+  // top / left  -> 文字按钮的百分比座标
+  // anchorTop / anchorLeft -> 按钮所属建筑/展间上的落点（发光线条的另一端）
+  const zoneData = [
+    { id: "arena",  label: "体育馆",       top: 16, left: 68, anchorTop: 22, anchorLeft: 67 },
+    { id: "museum", label: "博物馆展藏室", top: 28, left: 32, anchorTop: 36, anchorLeft: 33 }
+  ];
+
+  const zoneContainer = document.getElementById("zones");
+  const linesSvg = document.getElementById("lines");
+  const sceneVideo = document.getElementById("sceneVideo");
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  zoneData.forEach((zone) => {
+    const el = document.createElement("div");
+    el.className = "zone-btn";
+    // 实际 top/left 由 layoutLines() 依影片裁切状况换算成 px 後设定
+    el.textContent = zone.label;
+    el.addEventListener("click", () => handleZoneClick(zone));
+    zoneContainer.appendChild(el);
+    zone.btnEl = el;
+
+    const line = document.createElementNS(svgNS, "line");
+    line.setAttribute("class", "zone-line");
+    linesSvg.appendChild(line);
+    zone.lineEl = line;
+
+    const anchorDot = document.createElementNS(svgNS, "circle");
+    anchorDot.setAttribute("class", "zone-anchor");
+    anchorDot.setAttribute("r", 4);
+    linesSvg.appendChild(anchorDot);
+    zone.anchorEl = anchorDot;
+  });
+
+  const lineGlowFilter = document.getElementById("lineGlow");
+  const lineGlowBlur = lineGlowFilter.querySelector("feGaussianBlur");
+  function clampNum(min, val, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  // 背景影片用 object-fit: cover 铺满画面，随视窗长宽比不同会裁切左右或上下；
+  // 这里自己算一次「cover」会怎麽缩放/裁切，让分区按钮不管视窗怎麽缩放
+  // 都能准确对齐影片里实际的场馆位置
+  function getCoverGeometry() {
+    const cw = window.innerWidth;
+    const ch = window.innerHeight;
+    const iw = sceneVideo.videoWidth || 1920; // 中继资料还没到时先当 16:9（所有背景影片都是 16:9）
+    const ih = sceneVideo.videoHeight || 1080;
+    if (!iw || !ih) {
+      return { offsetX: 0, offsetY: 0, dispW: cw, dispH: ch };
+    }
+    const scale = Math.max(cw / iw, ch / ih);
+    const dispW = iw * scale;
+    const dispH = ih * scale;
+    return { offsetX: (cw - dispW) / 2, offsetY: (ch - dispH) / 2, dispW, dispH };
+  }
+
+  function layoutLines() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    linesSvg.setAttribute("width", w);
+    linesSvg.setAttribute("height", h);
+    linesSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+    lineGlowFilter.setAttribute("x", -50);
+    lineGlowFilter.setAttribute("y", -50);
+    lineGlowFilter.setAttribute("width", w + 100);
+    lineGlowFilter.setAttribute("height", h + 100);
+
+    // 线条粗细／锚点大小／发光模糊跟着视窗较短边（vmin）等比例缩放
+    const vmin = Math.min(w, h) / 100;
+    const strokeWidth = clampNum(1.2, vmin * 0.35, 3.2);
+    const anchorR = clampNum(2.5, vmin * 0.7, 7);
+    const blur = clampNum(1.5, vmin * 0.55, 4.5);
+    lineGlowBlur.setAttribute("stdDeviation", blur);
+
+    const geo = getCoverGeometry();
+
+    zoneData.forEach((zone) => {
+      const x1 = geo.offsetX + (zone.left / 100) * geo.dispW;
+      const y1 = geo.offsetY + (zone.top / 100) * geo.dispH;
+      const x2 = geo.offsetX + (zone.anchorLeft / 100) * geo.dispW;
+      const y2 = geo.offsetY + (zone.anchorTop / 100) * geo.dispH;
+
+      zone.btnEl.style.left = x1 + "px";
+      zone.btnEl.style.top = y1 + "px";
+
+      zone.lineEl.setAttribute("x1", x1);
+      zone.lineEl.setAttribute("y1", y1);
+      zone.lineEl.setAttribute("x2", x2);
+      zone.lineEl.setAttribute("y2", y2);
+      zone.lineEl.setAttribute("stroke-width", strokeWidth);
+      zone.anchorEl.setAttribute("cx", x2);
+      zone.anchorEl.setAttribute("cy", y2);
+      zone.anchorEl.setAttribute("r", anchorR);
+    });
+  }
+  layoutLines();
+  // 影片中继资料（videoWidth/videoHeight）载入前先退回容器比例，
+  // loadedmetadata 之後再算一次精确位置
+  if (sceneVideo.readyState >= 1) {
+    layoutLines();
+  } else {
+    sceneVideo.addEventListener("loadedmetadata", layoutLines);
+  }
+  window.addEventListener("resize", layoutLines);
+
+  // 目前只有「体育馆」有做好对应页面，博物馆展藏室先预留，之後补页面再加进这里
+  const zonePages = {
+    arena: "arena.html"
+  };
+
+  const transitionOverlay = document.getElementById("transitionOverlay");
+
+  // 黑幕要等背景影片真的准备好能流畅播放才淡出，不然影片还在缓冲、
+  // 黑幕就先撤掉的话，画面会卡顿一下（先黑一下或跳格）才追上进度。
+  // 保险起见最多等 300ms，避免影片一直载不完、画面卡死在黑幕上出不来。
+  let pageRevealed = false;
+  function revealPage() {
+    if (pageRevealed) return;
+    pageRevealed = true;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        transitionOverlay.classList.remove("active");
+      });
+    });
+  }
+  const bgVideoEl = document.getElementById("sceneVideo");
+  if (bgVideoEl.readyState >= 3) {
+    revealPage();
+  } else {
+    bgVideoEl.addEventListener("canplay", revealPage, { once: true });
+  }
+  setTimeout(revealPage, 300);
+
+  function goTo(url) {
+    transitionOverlay.classList.add("active");
+    setTimeout(() => {
+      window.location.href = url;
+    }, 550);
+  }
+
+  // 用浏览器「上一页」回到这页时，浏览器会直接还原离开前的画面（黑幕还盖着），这里把黑幕拿掉，不然会一直黑屏
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) transitionOverlay.classList.remove("active");
+  });
+
+  function handleZoneClick(zone) {
+    const target = zonePages[zone.id];
+    if (target) {
+      goTo(target);
+    } else {
+      console.log("clicked zone:", zone.id, zone.label);
+    }
+  }
+
+  document.getElementById("backBtn").addEventListener("click", () => {
+    goTo("cover.html#city");
+  });
+
+  // ============ 联络我们（浮动按钮 + 弹窗，所有页面共用） ============
+  const contactBtn = document.getElementById("contactBtn");
+  const contactOverlay = document.getElementById("contactOverlay");
+  const contactCloseBtn = document.getElementById("contactCloseBtn");
+  const contactForm = document.getElementById("contactForm");
+  const contactSuccessMsg = document.getElementById("contactSuccessMsg");
+
+  function openContact() {
+    contactOverlay.classList.add("open");
+  }
+  function closeContact() {
+    contactOverlay.classList.remove("open");
+  }
+
+  contactBtn.addEventListener("click", openContact);
+  contactCloseBtn.addEventListener("click", closeContact);
+  contactOverlay.addEventListener("click", (event) => {
+    if (event.target === contactOverlay) closeContact();
+  });
+
+  contactForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    // 目前纯前端展示，还没接後端／Email 服务，先显示感谢讯息
+    contactForm.hidden = true;
+    contactSuccessMsg.hidden = false;
+    setTimeout(() => {
+      closeContact();
+      contactForm.reset();
+      contactForm.hidden = false;
+      contactSuccessMsg.hidden = true;
+    }, 2000);
+  });
+</script>
+
+</body>
+</html>

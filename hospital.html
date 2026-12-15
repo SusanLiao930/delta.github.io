@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BABG World｜医疗与长照机构</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #05070c; font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; }
+
+  #page {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 环景内容尚未提供时的预留版位 */
+  #placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(234, 242, 255, 0.5);
+    font-size: 16px;
+    letter-spacing: 1px;
+    text-align: center;
+    padding: 0 24px;
+  }
+
+  #backBtn {
+    position: absolute;
+    top: 24px;
+    left: 24px;
+    z-index: 4;
+    padding: 10px 22px;
+    color: #eaf2ff;
+    font-size: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #backBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+  }
+
+  #hint {
+    position: absolute;
+    left: 24px;
+    bottom: 20px;
+    color: rgba(234, 242, 255, 0.6);
+    font-size: 13px;
+    z-index: 4;
+  }
+
+  /* 场景里的分区按钮（跟城市总览/文化娱乐页同一套风格），位置由 JS 每帧
+     依照镜头方向投影计算，让它像是真的「贴」在环景照片里的某个方向上 */
+  .hotspot-btn {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 8px 16px;
+    white-space: nowrap;
+    color: #eaf2ff;
+    font-size: 14px;
+    letter-spacing: 1px;
+    background: rgba(8, 16, 30, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    z-index: 3;
+    pointer-events: auto;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+  }
+  .hotspot-btn:hover {
+    background: rgba(79, 209, 255, 0.85);
+    border-color: #fff;
+    color: #06131f;
+    box-shadow: 0 0 22px rgba(79, 209, 255, 0.75);
+  }
+
+  /* 换页用一层纯色 overlay 淡入盖住画面就好，不要去 scale/fade 整个 #page ——
+     里面的 WebGL 画布每一帧都还在重绘，硬把它拿去做 transform 动画，
+     两边同时抢着算图会卡顿。纯 opacity 的小 overlay 便宜很多。 */
+  #transitionOverlay {
+    position: fixed;
+    inset: 0;
+    background: #05070c;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    z-index: 10;
+  }
+  #transitionOverlay.active {
+    opacity: 1;
+  }
+
+  /* ============ 联络我们：固定在右下角的浮动按钮，所有页面共用 ============ */
+  #contactBtn {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    color: #eaf2ff;
+    font-size: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  #contactBtn svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  #contactBtn:hover {
+    background: rgba(79, 209, 255, 0.18);
+    border-color: rgba(127, 230, 255, 0.8);
+    box-shadow: 0 0 18px rgba(79, 209, 255, 0.35);
+  }
+
+  #contactOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(4, 8, 16, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #contactOverlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #contactModal {
+    width: min(420px, 90vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 32px 28px;
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    color: #eaf2ff;
+    position: relative;
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+  }
+  #contactOverlay.open #contactModal {
+    transform: scale(1);
+  }
+  #contactModal h2 {
+    margin: 0 0 18px;
+    font-size: 20px;
+    letter-spacing: 0.5px;
+  }
+  #contactCloseBtn {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eaf2ff;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  #contactCloseBtn:hover {
+    background: rgba(255, 90, 90, 0.18);
+    border-color: rgba(255, 140, 140, 0.7);
+  }
+  #contactInfo {
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #contactInfo p {
+    margin: 0;
+    font-size: 13.5px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: rgba(234, 242, 255, 0.85);
+  }
+  #contactInfo strong {
+    color: rgba(234, 242, 255, 0.6);
+    font-weight: 500;
+  }
+  #contactForm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #contactForm label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    color: rgba(234, 242, 255, 0.7);
+  }
+  #contactForm input,
+  #contactForm textarea {
+    font: inherit;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #eaf2ff;
+    resize: vertical;
+  }
+  #contactForm input:focus,
+  #contactForm textarea:focus {
+    outline: none;
+    border-color: rgba(127, 230, 255, 0.7);
+  }
+  #contactForm button[type="submit"] {
+    margin-top: 4px;
+    padding: 12px;
+    font-size: 14px;
+    color: #06131f;
+    background: #4fd1ff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.25s ease;
+  }
+  #contactForm button[type="submit"]:hover {
+    background: #7fe6ff;
+  }
+  #contactSuccessMsg {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: #7fe6ff;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="page">
+  <button id="backBtn">← 返回城市总览</button>
+  <div id="placeholder">此场景内容准备中，敬请期待</div>
+</div>
+
+<div id="transitionOverlay" class="active"></div>
+
+<button id="contactBtn" title="联络我们">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+  <span>联络我们</span>
+</button>
+
+<div id="contactOverlay">
+  <div id="contactModal">
+    <button id="contactCloseBtn" aria-label="关闭">✕</button>
+    <h2>联络我们</h2>
+    <div id="contactInfo">
+      <p><strong>电话</strong><span></span></p>
+      <p><strong>Email</strong><span></span></p>
+      <p><strong>地址</strong><span></span></p>
+    </div>
+    <form id="contactForm">
+      <label>姓名
+        <input type="text" name="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <label>电话
+        <input type="tel" name="phone">
+      </label>
+      <label>讯息内容
+        <textarea name="message" rows="4" required></textarea>
+      </label>
+      <button type="submit">送出</button>
+    </form>
+    <p id="contactSuccessMsg" hidden>感谢您的讯息，我们会尽快与您联系！</p>
+  </div>
+</div>
+
+<script>
+const transitionOverlay = document.getElementById("transitionOverlay");
+
+// 页面一进来先盖着黑幕，等浏览器至少画过一次「全黑」之後再淡出，
+// 才会真的播放淡入动画，不会被浏览器优化成直接跳过
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    transitionOverlay.classList.remove("active");
+  });
+});
+
+document.getElementById("backBtn").addEventListener("click", () => {
+  transitionOverlay.classList.add("active");
+  setTimeout(() => {
+    window.location.href = "cover.html#city";
+  }, 550);
+});
+
+// 用浏览器「上一页」回到这页时，浏览器会直接还原离开前的画面（黑幕还盖着），这里把黑幕拿掉，不然会一直黑屏
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) transitionOverlay.classList.remove("active");
+});
+
+// ============ 联络我们（浮动按钮 + 弹窗，所有页面共用） ============
+const contactBtn = document.getElementById("contactBtn");
+const contactOverlay = document.getElementById("contactOverlay");
+const contactCloseBtn = document.getElementById("contactCloseBtn");
+const contactForm = document.getElementById("contactForm");
+const contactSuccessMsg = document.getElementById("contactSuccessMsg");
+
+function openContact() {
+  contactOverlay.classList.add("open");
+}
+function closeContact() {
+  contactOverlay.classList.remove("open");
+}
+
+contactBtn.addEventListener("click", openContact);
+contactCloseBtn.addEventListener("click", closeContact);
+contactOverlay.addEventListener("click", (event) => {
+  if (event.target === contactOverlay) closeContact();
+});
+
+contactForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  // 目前纯前端展示，还没接後端／Email 服务，先显示感谢讯息
+  contactForm.hidden = true;
+  contactSuccessMsg.hidden = false;
+  setTimeout(() => {
+    closeContact();
+    contactForm.reset();
+    contactForm.hidden = false;
+    contactSuccessMsg.hidden = true;
+  }, 2000);
+});
+</script>
+
+</body>
+</html>
