@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <pattern id="g" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M80 0H0V80" fill="none" stroke="#4fd1ff" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="v" cx="50%" cy="50%" r="70%">
+      <stop offset="0" stop-color="#0d1a2c"/>
+      <stop offset="1" stop-color="#05070c"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#v)"/>
+  <rect width="1920" height="1080" fill="url(#g)"/>
+  <text x="960" y="520" text-anchor="middle" font-family="Microsoft JhengHei, PingFang SC, sans-serif" font-size="64" fill="#eaf2ff" fill-opacity="0.55" letter-spacing="6">IT主机房</text>
+  <text x="960" y="590" text-anchor="middle" font-family="Microsoft JhengHei, PingFang SC, sans-serif" font-size="30" fill="#7fe6ff" fill-opacity="0.45" letter-spacing="4">场景图待提供</text>
+</svg>
